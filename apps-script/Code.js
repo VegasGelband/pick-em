@@ -510,14 +510,21 @@ function parseSeason_(rows, year) {
     const cols = {};
     (rows[header] || []).forEach((x, c) => { if (String(x).trim() && names.indexOf(String(x).trim().toLowerCase()) >= 0) cols[cap_(x)] = c; });
     const playoff = block > regWeeks;
+    // Games = rows with teams listed (or, if teams weren't typed, the most picks anyone made).
+    let games = 0;
+    for (let g = header + 1; g < r; g++) if (cell(g, 0) || cell(g, 1)) games++;
+    if (!games) Object.keys(cols).forEach((n) => {
+      let k = 0;
+      for (let g = header + 1; g < r; g++) if (cell(g, cols[n])) k++;
+      games = Math.max(games, k);
+    });
     Object.keys(cols).forEach((n) => {
       const c = cols[n];
       const score = parseFloat(cell(r, c));
       if (isNaN(score)) return; // week not scored for this player
-      let picks = 0;
-      for (let g = header + 1; g < r; g++) if (cell(g, c)) picks++;
       const s = get(n);
-      const lost = Math.max(0, picks - score);
+      // A scored week counts every game, the way the sheet did (some weeks were scored without picks typed in).
+      const lost = Math.max(0, games - score);
       if (playoff) { s.pw += score; s.pl += lost; }
       else {
         s.w += score; s.l += lost; s.weeks++;
