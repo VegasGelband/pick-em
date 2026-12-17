@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Pick 'Em</title>
   <meta name="description" content="Our weekly NFL pick 'em. Just for fun.">
-  <meta name="theme-color" content="#0b1510">
-  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#12a150">
+  
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,140 +18,179 @@
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
-      --bg: #0b1510; --panel: #13221a; --card: #1a2d23; --card2: #213a2d; --ink: #eef6f0; --muted: #9db5a7;
-      --accent: #f2b632; --accent-ink: #1d1400; --good: #3ccf7a; --bad: #ef5b5b; --line: rgba(255,255,255,.09);
-      --radius: 14px;
+      --field: #12a150; --field2: #0b7a3b; --deep: #075c2c;
+      --panel: rgba(255,255,255,.12); --card: rgba(255,255,255,.16); --card2: rgba(255,255,255,.26);
+      --ink: #ffffff; --muted: rgba(255,255,255,.78); --gold: #ffd23f; --gold-ink: #3a2a00;
+      --good: #5dff9b; --bad: #ff6b6b; --line: rgba(255,255,255,.18); --radius: 18px;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     /* No double-tap zoom anywhere: taps on buttons register immediately. */
     html, body, button, a, select { touch-action: manipulation; }
     [hidden] { display: none !important; }
-    html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+    html { background: var(--deep); -webkit-text-size-adjust: 100%; }
     body {
       margin: 0; min-height: 100vh; font-family: Inter, system-ui, sans-serif; color: var(--ink);
-      background: radial-gradient(1200px 500px at 50% -200px, #1d3a2a 0%, var(--bg) 60%) no-repeat, var(--bg);
+      /* Turf with mowed stripes and faint yard lines. */
+      background:
+        repeating-linear-gradient(180deg, rgba(255,255,255,.035) 0 60px, transparent 60px 120px),
+        repeating-linear-gradient(180deg, transparent 0 238px, rgba(255,255,255,.10) 238px 240px),
+        linear-gradient(180deg, var(--field) 0%, var(--field2) 55%, var(--deep) 100%);
     }
     button { font: inherit; color: inherit; }
     .wrap {
       max-width: 640px; margin: 0 auto;
-      padding: calc(18px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(60px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+      padding: calc(16px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(60px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
     }
-    h1 { font-family: Fraunces, Georgia, serif; font-weight: 800; font-size: 32px; margin: 0; letter-spacing: -.01em; }
-    h1 span { color: var(--accent); }
-    .top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-    .who { color: var(--muted); font-size: 14px; text-align: right; }
-    .linkbtn { background: none; border: 0; padding: 4px 0; color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-size: 13px; }
+    h1 { font-family: Fraunces, Georgia, serif; font-weight: 800; font-size: 34px; margin: 0; letter-spacing: -.01em; text-shadow: 0 3px 0 rgba(0,0,0,.18); }
+    h1 span { color: var(--gold); }
+    h1 .ball { display: inline-block; font-size: 28px; transform: rotate(-20deg); margin-left: 4px; }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .who { color: var(--muted); font-size: 14px; text-align: right; font-weight: 600; }
+    .linkbtn { background: none; border: 0; padding: 4px 0; color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-size: 13px; font-weight: 500; }
 
     /* Sign in */
-    .signin { text-align: center; padding: 70px 10px; }
-    .signin p { color: var(--muted); line-height: 1.5; margin: 12px 0 28px; }
+    .signin { text-align: center; padding: 60px 10px; }
+    .signin .big { font-size: 72px; display: block; animation: spin 2.4s ease-in-out infinite; }
+    @keyframes spin { 0%,100% { transform: rotate(-20deg) translateY(0); } 50% { transform: rotate(20deg) translateY(-10px); } }
+    .signin p { color: var(--muted); line-height: 1.5; margin: 12px 0 28px; font-size: 17px; }
     #gbtn { display: flex; justify-content: center; min-height: 44px; }
     .claim { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
-    .claim button { padding: 16px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); font-weight: 600; font-size: 17px; cursor: pointer; }
-    .err { color: var(--bad); margin-top: 16px; font-size: 14px; }
+    .claim button { padding: 18px; border-radius: 14px; background: var(--card); border: 2px solid var(--line); font-weight: 700; font-size: 18px; cursor: pointer; }
+    .claim button:active { background: var(--gold); color: var(--gold-ink); }
+    .err { color: #ffe0e0; background: rgba(160,0,0,.35); border-radius: 10px; margin-top: 16px; font-size: 14px; }
+    .err:not(:empty) { padding: 10px; }
 
     /* My record */
     .me {
-      margin: 16px 0 14px; padding: 14px 16px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line);
-      display: grid; grid-template-columns: repeat(3, 1fr); text-align: center;
+      margin: 14px 0 12px; padding: 14px 8px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line);
+      display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      box-shadow: 0 10px 30px rgba(0,0,0,.15);
     }
     .me div + div { border-left: 1px solid var(--line); }
-    .me b { display: block; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .me small { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+    .me b { display: block; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; }
+    .me small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; }
+    .me .extra { grid-column: 1 / -1; border-left: 0 !important; border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; font-size: 14px; font-weight: 600; display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
 
     /* Tabs + week nav */
-    .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px; gap: 4px; }
-    .seg button { border: 0; background: none; padding: 10px; border-radius: 9px; font-weight: 600; font-size: 15px; cursor: pointer; color: var(--muted); }
-    .seg button[aria-selected="true"] { background: var(--card2); color: var(--ink); }
+    .seg { display: grid; grid-template-columns: 1fr 1fr; background: rgba(0,0,0,.18); border-radius: 14px; padding: 4px; gap: 4px; }
+    .seg button { border: 0; background: none; padding: 11px; border-radius: 11px; font-weight: 700; font-size: 15px; cursor: pointer; color: var(--muted); }
+    .seg button[aria-selected="true"] { background: #fff; color: var(--deep); box-shadow: 0 2px 8px rgba(0,0,0,.15); }
     .weeknav { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 4px; gap: 8px; }
-    .weeknav .arrow { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); font-size: 20px; cursor: pointer; flex: none; }
+    .weeknav .arrow { width: 46px; height: 46px; border-radius: 50%; border: 0; background: rgba(255,255,255,.2); font-size: 24px; font-weight: 700; cursor: pointer; flex: none; }
+    .weeknav .arrow:active { background: var(--gold); color: var(--gold-ink); }
     .weeknav .arrow:disabled { opacity: .3; }
     .wk { position: relative; text-align: center; flex: 1; }
-    .wk strong { font-family: Fraunces, Georgia, serif; font-size: 24px; }
-    .wk .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .wk strong { font-family: Fraunces, Georgia, serif; font-size: 28px; text-shadow: 0 2px 0 rgba(0,0,0,.15); }
+    .wk .sub { color: var(--muted); font-size: 13px; margin-top: 2px; font-weight: 600; }
     .wk select { position: absolute; inset: 0; opacity: 0; width: 100%; font-size: 16px; cursor: pointer; }
-    .nowpill { display: inline-block; font-size: 11px; font-weight: 700; color: var(--accent-ink); background: var(--accent); border-radius: 999px; padding: 2px 7px; vertical-align: 4px; margin-left: 6px; }
+    .nowpill { display: inline-block; font: 800 11px Inter, sans-serif; color: var(--gold-ink); background: var(--gold); border-radius: 999px; padding: 3px 8px; vertical-align: 6px; margin-left: 6px; letter-spacing: .05em; }
+    .progress { height: 8px; border-radius: 4px; background: rgba(0,0,0,.2); margin: 8px auto 0; max-width: 220px; overflow: hidden; }
+    .progress i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold), #fff38a); border-radius: 4px; transition: width .3s ease; }
 
     /* Games */
-    .day { margin: 22px 0 8px; font-size: 13px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .08em; }
-    .game { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; margin-bottom: 10px; }
-    .ghead { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); padding: 0 4px 8px; }
-    .ghead .live { color: var(--bad); font-weight: 700; }
+    .day { display: inline-block; margin: 22px 0 10px; font-size: 13px; font-weight: 800; color: var(--deep); background: #fff; padding: 5px 12px; border-radius: 999px; text-transform: uppercase; letter-spacing: .08em; box-shadow: 0 3px 0 rgba(0,0,0,.12); }
+    .game { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; margin-bottom: 12px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+    .ghead { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); padding: 0 4px 8px; font-weight: 600; }
+    .ghead .live { color: #fff; background: #e5383b; padding: 2px 8px; border-radius: 999px; font-weight: 800; animation: blink 1.6s infinite; }
+    @keyframes blink { 50% { opacity: .65; } }
     .teams { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: 6px; }
-    .at { align-self: center; color: var(--muted); font-size: 13px; }
+    .at { align-self: center; color: var(--muted); font-size: 13px; font-weight: 700; }
     .team {
-      position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px 10px;
-      border-radius: 12px; background: var(--card); border: 2px solid transparent; cursor: pointer; min-height: 112px;
-      transition: transform .08s ease, background .15s, border-color .15s; user-select: none; -webkit-user-select: none;
+      --tc: #2b8a52; position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px 10px;
+      border-radius: 16px; background: rgba(255,255,255,.92); color: #13301f; border: 3px solid transparent; cursor: pointer; min-height: 116px;
+      transition: transform .1s ease, background .2s, border-color .2s, box-shadow .2s; user-select: none; -webkit-user-select: none;
+      box-shadow: 0 4px 0 rgba(0,0,0,.15);
     }
-    .team:active:not(:disabled) { transform: scale(.97); }
+    .team:active:not(:disabled) { transform: translateY(2px) scale(.97); box-shadow: 0 2px 0 rgba(0,0,0,.15); }
     .team:disabled { cursor: default; }
-    .team img { width: 44px; height: 44px; object-fit: contain; }
-    .team .nm { font-weight: 700; font-size: 16px; line-height: 1.1; text-align: center; }
-    .team .rc { font-size: 12px; color: var(--muted); }
-    .team .sc { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
-    .team.mine { border-color: var(--accent); background: #3a3418; }
-    .team.mine::after { content: '✓'; position: absolute; top: 6px; right: 8px; font-weight: 800; color: var(--accent); }
-    .team.mine.right { border-color: var(--good); background: #173d27; }
-    .team.mine.right::after { content: '✓'; color: var(--good); }
-    .team.mine.wrong { border-color: var(--bad); background: #3d1a1a; }
-    .team.mine.wrong::after { content: '✗'; color: var(--bad); }
-    .team.lost { opacity: .55; }
-    .team .lock { position: absolute; top: 6px; left: 8px; font-size: 11px; opacity: .6; }
-    .team.saving { opacity: .7; }
+    .team img { width: 48px; height: 48px; object-fit: contain; }
+    .team .nm { font-weight: 800; font-size: 16px; line-height: 1.1; text-align: center; }
+    .team .rc { font-size: 12px; color: #4f6b5a; font-weight: 600; }
+    .team .sc { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .team.mine { background: var(--tc); color: #fff; border-color: #fff; box-shadow: 0 0 0 3px var(--gold), 0 6px 18px rgba(0,0,0,.3); }
+    .team.mine .rc { color: rgba(255,255,255,.85); }
+    .team.mine img { filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+    .team.mine::after {
+      content: '✓'; position: absolute; top: -10px; right: -8px; width: 28px; height: 28px; border-radius: 50%;
+      background: var(--gold); color: var(--gold-ink); font-weight: 900; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,.3);
+    }
+    .team.pop { animation: pop .35s cubic-bezier(.3,1.6,.5,1); }
+    @keyframes pop { 0% { transform: scale(.9); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+    .team.mine.right { box-shadow: 0 0 0 3px var(--good), 0 0 22px rgba(93,255,155,.6); }
+    .team.mine.right::after { content: '✓'; background: var(--good); color: #003b18; }
+    .team.mine.wrong { filter: saturate(.5); box-shadow: 0 0 0 3px var(--bad); }
+    .team.mine.wrong::after { content: '✗'; background: var(--bad); color: #fff; }
+    .team.lost:not(.mine) { opacity: .55; }
+    .team.saving { opacity: .8; }
+    .burst { position: fixed; pointer-events: none; font-size: 22px; z-index: 20; animation: fly .9s ease-out forwards; }
+    @keyframes fly { to { transform: translate(var(--dx), var(--dy)) rotate(var(--r)); opacity: 0; } }
 
-    .crowd { margin-top: 8px; width: 100%; border: 0; background: none; padding: 4px; cursor: pointer; text-align: left; }
-    .bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--card); }
-    .bar i { display: block; height: 100%; }
-    .clabel { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px; }
-    .clabel b { color: var(--ink); }
-    .whos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; padding: 10px; background: var(--card); border-radius: 10px; font-size: 14px; }
-    .whos h5 { margin: 0 0 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
-    .whos ul { list-style: none; margin: 0; padding: 0; line-height: 1.6; }
+    .crowd { margin-top: 10px; width: 100%; border: 0; background: none; padding: 4px; cursor: pointer; text-align: left; }
+    .bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: rgba(0,0,0,.2); gap: 2px; }
+    .bar i { display: block; height: 100%; transition: width .3s ease; }
+    .clabel { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); margin-top: 6px; font-weight: 600; }
+    .clabel b { color: #fff; font-size: 14px; }
+    .clabel .who-btn { background: rgba(255,255,255,.2); color: #fff; padding: 3px 10px; border-radius: 999px; }
+    .whos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; padding: 10px 12px; background: rgba(0,0,0,.18); border-radius: 12px; font-size: 14px; }
+    .whos h5 { margin: 0 0 4px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .whos ul { list-style: none; margin: 0; padding: 0; line-height: 1.7; font-weight: 600; }
     .whos .none { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
-    .whos .me-name { color: var(--accent); font-weight: 600; }
+    .whos .me-name { color: var(--gold); }
+    .nobody { text-align: center; font-size: 12px; color: var(--muted); padding: 8px 0 2px; font-weight: 600; }
 
     /* Standings */
+    .board { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+    .row { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+    .row.you { background: rgba(255,210,63,.22); border-color: var(--gold); }
+    .row.first { background: linear-gradient(90deg, rgba(255,210,63,.35), rgba(255,255,255,.12)); }
+    .row .place { font-size: 26px; text-align: center; font-weight: 900; }
+    .row .pn { font-weight: 800; font-size: 17px; }
+    .row .ps { color: var(--muted); font-size: 12px; font-weight: 600; margin-top: 2px; }
+    .row .pw { text-align: right; }
+    .row .pw b { font-size: 26px; font-weight: 900; display: block; line-height: 1; }
+    .row .pw small { color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+    .note { color: var(--muted); font-size: 13px; line-height: 1.5; margin-top: 14px; }
+    .oulink { display: block; margin: 24px auto 0; }
     table { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: var(--radius); overflow: hidden; margin-top: 16px; font-variant-numeric: tabular-nums; }
     th, td { padding: 12px 10px; text-align: right; border-bottom: 1px solid var(--line); font-size: 15px; }
-    th { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+    th { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
     th:nth-child(2), td:nth-child(2) { text-align: left; }
-    td:first-child, th:first-child { text-align: center; width: 36px; color: var(--muted); }
+    td:first-child, th:first-child { text-align: center; width: 36px; }
     tr:last-child td { border-bottom: 0; }
-    tr.you td { background: rgba(242,182,50,.08); }
-    tr.you td:nth-child(2) { color: var(--accent); font-weight: 700; }
-    .note { color: var(--muted); font-size: 13px; line-height: 1.5; margin-top: 12px; }
-    .oulink { display: block; margin: 28px auto 0; }
+    tr.you td { background: rgba(255,210,63,.2); }
+    tr.you td:nth-child(2) { color: var(--gold); font-weight: 800; }
 
     /* Over/unders */
-    .ou-team { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+    .ou-team { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
     .ou-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-    .ou-row .tn { font-weight: 700; }
+    .ou-row .tn { font-weight: 800; }
     .ou-row .ln { color: var(--muted); font-size: 13px; }
     .ou-picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .ou-picks span { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: var(--card); }
-    .ou-picks span.r { background: #173d27; color: var(--good); }
-    .ou-picks span.w { background: #3d1a1a; color: var(--bad); }
-    .tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--card2); color: var(--muted); }
-    .tag.O { background: #173d27; color: var(--good); }
-    .tag.U { background: #3d1a1a; color: var(--bad); }
+    .ou-picks span { font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: rgba(0,0,0,.18); }
+    .ou-picks span.r { background: var(--good); color: #003b18; }
+    .ou-picks span.w { background: var(--bad); color: #fff; }
+    .tag { font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: rgba(0,0,0,.2); color: #fff; }
+    .tag.O { background: var(--good); color: #003b18; }
+    .tag.U { background: var(--bad); color: #fff; }
 
-    .status { text-align: center; color: var(--muted); padding: 50px 10px; }
+    .status { text-align: center; color: var(--muted); padding: 50px 10px; font-weight: 600; }
     .toast {
       position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%);
-      background: #2a1414; border: 1px solid var(--bad); color: var(--ink); padding: 12px 16px; border-radius: 12px; font-size: 14px;
-      max-width: calc(100% - 32px); z-index: 10; box-shadow: 0 8px 30px rgba(0,0,0,.4);
+      background: #fff; color: #13301f; padding: 12px 18px; border-radius: 14px; font-size: 15px; font-weight: 700;
+      max-width: calc(100% - 32px); z-index: 30; box-shadow: 0 10px 30px rgba(0,0,0,.3);
     }
+    .toast.bad { background: #c92a2a; color: #fff; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="top">
-      <h1>Pick <span>’Em</span></h1>
+      <h1>Pick <span>’Em</span><span class="ball">🏈</span></h1>
       <div class="who" id="who" hidden><span id="who-name"></span><br><button class="linkbtn" id="signout">Sign out</button></div>
     </div>
 
     <section id="signin" class="signin" hidden>
+      <span class="big">🏈</span>
       <p>Our weekly NFL picks. Sign in with Google to make yours and see how everyone’s doing.</p>
       <div id="gbtn"></div>
       <div id="claim" hidden>
@@ -169,7 +208,7 @@
       </div>
       <div class="weeknav" id="weeknav">
         <button class="arrow" id="prev" aria-label="Previous week">‹</button>
-        <div class="wk"><strong id="wk-label"></strong><div class="sub" id="wk-sub"></div><select id="wk-select" aria-label="Choose week"></select></div>
+        <div class="wk"><strong id="wk-label"></strong><div class="sub" id="wk-sub"></div><div class="progress" id="wk-prog"><i></i></div><select id="wk-select" aria-label="Choose week"></select></div>
         <button class="arrow" id="next" aria-label="Next week">›</button>
       </div>
       <div id="view"></div>
@@ -208,8 +247,8 @@
     }
 
     let toastTimer;
-    function toast(msg) {
-      $('toast').textContent = msg; $('toast').hidden = false;
+    function toast(msg, good) {
+      $('toast').textContent = msg; $('toast').hidden = false; $('toast').classList.toggle('bad', !good);
       clearTimeout(toastTimer); toastTimer = setTimeout(() => ($('toast').hidden = true), 3500);
     }
 
@@ -283,12 +322,17 @@
       $('status').hidden = true; $('signin').hidden = true; $('app').hidden = false; $('who').hidden = false;
       $('who-name').textContent = d.me;
 
-      const mine = d.standings.find((s) => s.name === d.me) || { w: 0, l: 0 };
+      const mine = d.standings.find((s) => s.name === d.me) || { w: 0, l: 0, sk: 0, streak: 0 };
       const rank = d.standings.filter((s) => s.w > mine.w).length + 1;
+      const medal = ['', '🥇', '🥈', '🥉'][rank] || '';
+      const lead = d.standings[0] && d.standings[0].w - mine.w;
       $('me').innerHTML =
         '<div><b>' + mine.w + '–' + mine.l + '</b><small>Record</small></div>' +
-        '<div><b>' + pct(mine.w, mine.l) + '</b><small>Correct</small></div>' +
-        '<div><b>' + ord(rank) + '</b><small>Place</small></div>';
+        '<div><b>' + pct(mine.w, mine.l) + '</b><small>Win %</small></div>' +
+        '<div><b>' + medal + ord(rank) + '</b><small>Place</small></div>' +
+        '<div class="extra">' + streakText(mine.streak) +
+        '<span>' + (rank === 1 ? '👑 You’re in the lead' : '🎯 ' + lead + ' behind the leader') + '</span>' +
+        (mine.sk ? '<span>⏭️ ' + mine.sk + ' skipped</span>' : '') + '</div>';
 
       document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === state.view)));
       $('weeknav').hidden = state.view === 'ou';
@@ -305,11 +349,23 @@
       $('wk-select').onchange = (e) => { const x = d.weeks[+e.target.value]; goWeek(x.type, x.week); };
 
       const made = d.games.filter((g) => (d.picks[g.id] || {})[d.me]).length;
-      $('wk-sub').textContent = d.games.length ? 'You’ve picked ' + made + ' of ' + d.games.length : '';
+      const open = d.games.filter((g) => !started(g)).length;
+      const pickable = d.games.filter((g) => !started(g) && !(d.picks[g.id] || {})[d.me]).length;
+      $('wk-sub').textContent = !d.games.length ? '' : made === d.games.length ? 'All ' + made + ' picked 🙌' :
+        pickable ? 'You’ve picked ' + made + ' of ' + d.games.length + ' · ' + pickable + ' to go' : 'You picked ' + made + ' of ' + d.games.length;
+      $('wk-prog').hidden = !d.games.length || !open;
+      $('wk-prog').firstChild.style.width = (d.games.length ? 100 * made / d.games.length : 0) + '%';
 
       if (state.view === 'picks') renderPicks();
       else if (state.view === 'standings') renderStandings();
       else renderOU();
+    }
+
+    function streakText(n) {
+      if (n >= 3) return '<span>🔥 ' + n + ' right in a row</span>';
+      if (n > 0) return '<span>✅ ' + n + ' right in a row</span>';
+      if (n <= -3) return '<span>🥶 ' + -n + ' misses in a row</span>';
+      return n < 0 ? '<span>😬 ' + -n + ' miss' + (n < -1 ? 'es' : '') + ' in a row</span>' : '';
     }
 
     const started = (g) => g.st !== 'pre' || Date.now() >= Date.parse(g.t);
@@ -347,7 +403,9 @@
         if (my === s.ab) { cls.push('mine'); if (g.w && g.w !== 'TIE') cls.push(g.w === s.ab ? 'right' : 'wrong'); }
         if (g.w && g.w !== s.ab && g.w !== 'TIE') cls.push('lost');
         if (state.saving[g.id]) cls.push('saving');
-        return '<button class="' + cls.join(' ') + '" data-g="' + esc(g.id) + '" data-t="' + esc(s.ab) + '"' + (locked ? ' disabled' : '') +
+        if (state.popped === g.id + s.ab) cls.push('pop');
+        const tc = s.color && s.color !== '#000000' && s.color !== '#ffffff' ? s.color : '#1f7a45';
+        return '<button class="' + cls.join(' ') + '" style="--tc:' + esc(tc) + '" data-g="' + esc(g.id) + '" data-t="' + esc(s.ab) + '"' + (locked ? ' disabled' : '') +
           ' aria-pressed="' + (my === s.ab) + '">' +
           (s.logo ? '<img src="' + esc(s.logo) + '" alt="" loading="lazy">' : '') +
           '<span class="nm">' + esc(s.name) + '</span>' +
@@ -364,7 +422,7 @@
         crowd = '<button class="crowd" data-g="' + esc(g.id) + '" aria-expanded="' + state.open.has(g.id) + '">' +
           '<div class="bar"><i style="width:' + (100 * na.length / total) + '%;background:' + esc(col(g.a, '#7aa2f7')) + '"></i>' +
           '<i style="width:' + (100 * nh.length / total) + '%;background:' + esc(col(g.h, '#f7768e')) + '"></i></div>' +
-          '<div class="clabel"><span><b>' + na.length + '</b> picked ' + esc(g.a.name) + '</span><span>' + (state.open.has(g.id) ? 'Hide ▴' : 'Who? ▾') +
+          '<div class="clabel"><span><b>' + na.length + '</b> picked ' + esc(g.a.name) + '</span><span class="who-btn">' + (state.open.has(g.id) ? 'Hide ▴' : '👀 Who?') +
           '</span><span><b>' + nh.length + '</b> picked ' + esc(g.h.name) + '</span></div></button>';
         if (state.open.has(g.id)) {
           const li = (arr) => arr.length ? arr.map((n) => '<li' + (n === d.me ? ' class="me-name"' : '') + '>' + esc(n) + '</li>').join('') : '<li style="color:var(--muted)">Nobody</li>';
@@ -373,7 +431,7 @@
             (none.length ? '<div class="none">No pick yet: ' + none.map(esc).join(', ') + '</div>' : '') + '</div>';
         }
       } else {
-        crowd = '<div class="clabel" style="justify-content:center;padding:4px">Nobody has picked this one yet</div>';
+        crowd = '<div class="nobody">' + (locked ? 'Nobody picked this one' : 'Be the first to pick this one 👆') + '</div>';
       }
 
       return '<div class="game"><div class="ghead"><span>' + left + '</span><span>' + right + '</span></div>' +
@@ -391,7 +449,13 @@
       const next = before === team ? '' : team;
       if (next) picks[d.me] = next; else delete picks[d.me];
       state.saving[gameId] = (state.saving[gameId] || 0) + 1;
+      state.popped = next ? gameId + next : '';
       render();
+      state.popped = '';
+      if (next) {
+        celebrate(document.querySelector('.team[data-g="' + gameId + '"][data-t="' + next + '"]'));
+        if (d.games.every((x) => (d.picks[x.id] || {})[d.me])) toast('All picks are in! 🏈🎉', true);
+      }
       const payload = { type: d.type, week: d.week, gameId, team: next };
       queue[gameId] = (queue[gameId] || Promise.resolve()).then(() => api('pick', payload)).then(() => {
         state.saving[gameId]--; render();
@@ -402,18 +466,42 @@
       });
     }
 
+    // A little burst of footballs and confetti from the team you just picked.
+    function celebrate(el) {
+      if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const r = el.getBoundingClientRect();
+      const bits = ['🏈', '🎉', '⭐', '🏈', '✨', '🎊'];
+      bits.forEach((b, i) => {
+        const s = document.createElement('span');
+        s.className = 'burst'; s.textContent = b;
+        const ang = (Math.PI * 2 * i) / bits.length - Math.PI / 2 + (Math.random() - .5) * .6;
+        const dist = 60 + Math.random() * 40;
+        s.style.left = r.left + r.width / 2 - 11 + 'px'; s.style.top = r.top + r.height / 2 - 11 + 'px';
+        s.style.setProperty('--dx', Math.cos(ang) * dist + 'px'); s.style.setProperty('--dy', Math.sin(ang) * dist + 'px');
+        s.style.setProperty('--r', (Math.random() * 360 - 180) + 'deg');
+        document.body.appendChild(s);
+        setTimeout(() => s.remove(), 950);
+      });
+    }
+
     function renderStandings() {
       const d = state.data;
       const wk = d.weeks.find((w) => w.type === d.type && w.week === d.week) || {};
+      const wl = esc(wk.label || 'Week');
+      let place = 0;
       const rows = d.standings.map((s, i) => {
-        const place = i && d.standings[i - 1].w === s.w ? '' : i + 1;
-        const thisWk = s.ww + s.wl ? s.ww + '–' + s.wl : s.made ? s.made + ' in' : '–';
-        return '<tr class="' + (s.name === d.me ? 'you' : '') + '"><td>' + place + '</td><td>' + esc(s.name) + '</td><td>' + s.w + '–' + s.l +
-          '</td><td>' + pct(s.w, s.l) + '</td><td>' + thisWk + '</td></tr>';
+        if (!i || d.standings[i - 1].w !== s.w) place = i + 1;
+        const badge = ['', '🥇', '🥈', '🥉'][place] || place;
+        const thisWk = s.ww + s.wl ? s.ww + '–' + s.wl : s.made ? s.made + ' picked' : 'no picks yet';
+        const streak = s.streak >= 3 ? ' · 🔥' + s.streak : s.streak <= -3 ? ' · 🥶' + -s.streak : '';
+        return '<div class="row' + (s.name === d.me ? ' you' : '') + (place === 1 ? ' first' : '') + '"><div class="place">' + badge + '</div>' +
+          '<div><div class="pn">' + esc(s.name) + (place === 1 ? ' 👑' : '') + '</div>' +
+          '<div class="ps">' + s.w + '–' + s.l + ' · ' + pct(s.w, s.l) + ' · ' + s.sk + ' skipped' + streak + '</div>' +
+          '<div class="ps">' + wl + ': ' + thisWk + (s.wsk ? ' · ' + s.wsk + ' skipped' : '') + '</div></div>' +
+          '<div class="pw"><b>' + s.w + '</b><small>Wins</small></div></div>';
       }).join('');
-      $('view').innerHTML = '<table><thead><tr><th>#</th><th>Player</th><th>Season</th><th>Correct</th><th>' + esc(wk.label || 'Week') + '</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-        '<p class="note">Season record counts every finished game you picked. Ties don’t count either way, and a game you skip doesn’t count against you. “' +
-        esc(wk.label || 'Week') + '” shows that week’s record, or how many picks are in before games finish.</p>' +
+      $('view').innerHTML = '<div class="board">' + rows + '</div>' +
+        '<p class="note">Ranked by wins. A skipped game isn’t a loss, but it’s a win you didn’t get. Win % only counts games you picked, and ties count neither way.</p>' +
         '<button class="linkbtn oulink" id="ou-open">Season win-total over/unders →</button>';
       $('ou-open').onclick = () => { state.view = 'ou'; render(); };
     }

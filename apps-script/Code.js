@@ -14,8 +14,14 @@
  */
 
 const SPREADSHEET_ID = '1APn-hZ2M7ijcGXQPtYXLoVRMMJq1OQ5wO0cjhkl-Tw8';
-// OAuth "Web application" client ID from Google Cloud Console (same value as in index.html).
-const GOOGLE_CLIENT_ID = 'PASTE_CLIENT_ID.apps.googleusercontent.com';
+// The Google sign-in client ID (same value as in index.html) lives in cell D2 of
+// the "App Players" tab, under a "Google client ID" label in D1, so it can be set
+// without editing code.
+function clientId_() {
+  const v = String(ss_().getSheetByName(PLAYERS_TAB).getRange('D2').getValue() || '').trim();
+  if (!v) throw new Error('Sign-in is not set up yet: put the Google client ID in cell D2 of the App Players tab.');
+  return v;
+}
 
 const PLAYERS_TAB = 'App Players';
 const PICKS_TAB = 'App Picks';
@@ -66,7 +72,8 @@ function signIn_(body) {
   const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(cred), { muteHttpExceptions: true });
   if (res.getResponseCode() !== 200) throw new Error('Google sign-in could not be checked. Please try again.');
   const info = JSON.parse(res.getContentText());
-  if (info.aud !== GOOGLE_CLIENT_ID) throw new Error('This sign-in is for a different app.');
+  ensureSetup_();
+  if (info.aud !== clientId_()) throw new Error('This sign-in is for a different app.');
   if (String(info.email_verified) !== 'true') throw new Error('Your Google email is not verified.');
   const email = String(info.email).toLowerCase();
 
@@ -130,20 +137,26 @@ function getWeek_(body) {
   if (!WEEKS.some((w) => w.type === type && w.week === week)) { type = cur.type; week = cur.week; }
 
   const picks = readPicks_().filter((p) => p.season === season);
-  // Results for every week anyone picked in, plus the one being viewed.
+  // Results for every week so far, every week anyone picked in, and the one being viewed.
   const keys = {};
+  WEEKS.forEach((w) => { if (w.type < cur.type || (w.type === cur.type && w.week <= cur.week)) keys[w.type + '-' + w.week] = true; });
   picks.forEach((p) => (keys[p.type + '-' + p.week] = true));
   keys[type + '-' + week] = true;
   const games = loadWeeks_(season, Object.keys(keys));
-
-  const winner = {};
-  Object.keys(games).forEach((k) => games[k].forEach((g) => (winner[g.id] = g.w)));
-  const stats = {};
-  players.forEach((n) => (stats[n] = { name: n, w: 0, l: 0, t: 0, ww: 0, wl: 0, made: 0 }));
   const viewKey = type + '-' + week;
+
+  const winner = {}, kick = {};
+  const finished = []; // [{ id, key, t }]
+  Object.keys(games).forEach((k) => games[k].forEach((g) => {
+    winner[g.id] = g.w; kick[g.id] = Date.parse(g.t);
+    if (g.w) finished.push({ id: g.id, key: k });
+  }));
+  const stats = {}, mine = {};
+  players.forEach((n) => { stats[n] = { name: n, w: 0, l: 0, t: 0, sk: 0, ww: 0, wl: 0, wsk: 0, made: 0, streak: 0 }; mine[n] = {}; });
   picks.forEach((p) => {
     const s = stats[p.player];
     if (!s) return;
+    mine[p.player][p.gameId] = p.team;
     const inView = p.type + '-' + p.week === viewKey;
     if (inView) s.made++;
     const w = winner[p.gameId];
@@ -152,6 +165,21 @@ function getWeek_(body) {
     const ok = w === p.team;
     s[ok ? 'w' : 'l']++;
     if (inView) s[ok ? 'ww' : 'wl']++;
+  });
+  // Skipped = finished games with no pick. Streak = run of rights (+) or wrongs (-) up to the latest finished pick.
+  finished.sort((x, y) => kick[x.id] - kick[y.id]);
+  players.forEach((n) => {
+    const s = stats[n];
+    finished.forEach((f) => {
+      if (!mine[n][f.id]) { s.sk++; if (f.key === viewKey) s.wsk++; }
+    });
+    for (let i = finished.length - 1; i >= 0; i--) {
+      const pick = mine[n][finished[i].id], w = winner[finished[i].id];
+      if (!pick || w === 'TIE') continue;
+      const d = pick === w ? 1 : -1;
+      if (s.streak && Math.sign(s.streak) !== d) break;
+      s.streak += d;
+    }
   });
   const standings = players.map((n) => stats[n]).sort((a, b) => b.w - a.w || a.l - b.l || a.name.localeCompare(b.name));
 
@@ -361,7 +389,7 @@ function ensureSetup_() {
   try {
     if (!ss.getSheetByName(PLAYERS_TAB)) {
       const sh = ss.insertSheet(PLAYERS_TAB);
-      sh.getRange(1, 1, 1, 2).setValues([['Name', 'Google email']]).setFontWeight('bold');
+      sh.getRange(1, 1, 1, 4).setValues([['Name', 'Google email', '', 'Google client ID']]).setFontWeight('bold');
       sh.getRange(2, 1, DEFAULT_PLAYERS.length, 1).setValues(DEFAULT_PLAYERS.map((n) => [n]));
       sh.setFrozenRows(1);
     }

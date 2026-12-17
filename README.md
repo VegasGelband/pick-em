@@ -5,7 +5,7 @@ Our weekly NFL pick 'em, just for fun. A static page on GitHub Pages (`index.htm
 - **Sign in with Google.** The first time someone signs in they choose their name (Ben, Gaby, Pesh, Will, Vegas, James); their email is saved next to it in the **App Players** tab. To lock things down, type everyone's Gmail address into that tab yourself. To unlink someone, clear their email.
 - **Games and scores** come from ESPN's public NFL scoreboard, so nobody types in the schedule or results. Each game locks at kickoff.
 - **Picks** are saved one row per player per game in the **App Picks** tab. The first time the script runs, it copies the season so far from the original **Pick 'Em** tab (nicknames like "Hawks" and "Commies" and small typos are understood; jokes are skipped).
-- **Records** count every finished game a player picked. Ties count neither way, and a skipped game doesn't count as a loss.
+- **Standings** rank by wins. A skipped game isn't a loss, but it's a win you didn't get, and skips are counted separately. Win % only counts games picked; ties count neither way.
 - **Over/unders** are read from the **Win-Loss O/U** tab and checked against each team's real record.
 
 ## Setup
@@ -15,7 +15,7 @@ Our weekly NFL pick 'em, just for fun. A static page on GitHub Pages (`index.htm
 2. **APIs & Services → OAuth consent screen**: choose External, app name "Pick 'Em", your email, then save. Under **Audience**, click **Publish app** (only the basic email scope is used, so no Google review is needed). If you'd rather keep it in Testing, add all six Gmail addresses as test users.
 3. **APIs & Services → Credentials → Create credentials → OAuth client ID** → Web application.
    Authorized JavaScript origins: `https://vegasgelband.github.io`
-4. Copy the client ID (ends in `.apps.googleusercontent.com`) into `GOOGLE_CLIENT_ID` in both `index.html` and `apps-script/Code.js`.
+4. Copy the client ID (ends in `.apps.googleusercontent.com`) into `GOOGLE_CLIENT_ID` in `index.html`, and into cell **D2** of the **App Players** tab (created in step 2).
 
 ### 2. Apps Script backend
 With clasp:
