@@ -37,8 +37,14 @@ const ESPN_ALT = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/sco
 // Weeks the site lets you move between. seasontype 2 = regular season, 3 = playoffs.
 const WEEKS = [];
 for (let w = 1; w <= 18; w++) WEEKS.push({ type: 2, week: w, label: 'Week ' + w });
-[[1, 'Wild Card'], [2, 'Divisional'], [3, 'Conference'], [5, 'Super Bowl']]
+  [[1, 'Wild Card'], [2, 'Divisional'], [3, 'Conference'], [5, 'Super Bowl']]
   .forEach(([w, l]) => WEEKS.push({ type: 3, week: w, label: l }));
+// Playoff picks are their own contest, worth more each round (same as the sheet's Points rows).
+const PLAYOFF_POINTS = { 1: 1, 2: 2, 3: 3, 5: 4 };
+// The original "Pick 'Em" tab is kept filled in by the app from this regular-season week on
+// (picks, game rows and the Week row; the sheet's Total/Points formulas do the rest).
+// Earlier weeks were filled in by hand and are left alone.
+const MIRROR_FROM_WEEK = 15;
 
 // ---------------------------------------------------------------------------
 // Web endpoints
@@ -147,15 +153,24 @@ function getWeek_(body) {
   keys[type + '-' + week] = true;
   const games = loadWeeks_(season, Object.keys(keys));
   const viewKey = type + '-' + week;
+  // Keep the original tab's Week rows current as games finish (at most every 10 minutes).
+  const cache = CacheService.getScriptCache();
+  if (!cache.get('sheetSynced')) {
+    cache.put('sheetSynced', '1', 600);
+    try { syncSheet_(season, games, picks); } catch (err) { console.error('Sheet sync failed: ' + (err && err.message || err)); }
+  }
 
   const winner = {}, kick = {};
-  const finished = []; // [{ id, key, t }]
+  const finished = []; // [{ id, key, regular }]
   Object.keys(games).forEach((k) => games[k].forEach((g) => {
     winner[g.id] = g.w; kick[g.id] = Date.parse(g.t);
-    if (g.w) finished.push({ id: g.id, key: k });
+    if (g.w) finished.push({ id: g.id, key: k, regular: k.charAt(0) === '2' });
   }));
   const stats = {}, mine = {};
-  players.forEach((n) => { stats[n] = { name: n, w: 0, l: 0, t: 0, sk: 0, ww: 0, wl: 0, wsk: 0, made: 0, streak: 0 }; mine[n] = {}; });
+  players.forEach((n) => {
+    stats[n] = { name: n, w: 0, l: 0, t: 0, sk: 0, ww: 0, wl: 0, wsk: 0, made: 0, streak: 0, pp: 0, pw: 0, pl: 0 };
+    mine[n] = {};
+  });
   picks.forEach((p) => {
     const s = stats[p.player];
     if (!s) return;
@@ -163,18 +178,18 @@ function getWeek_(body) {
     const inView = p.type + '-' + p.week === viewKey;
     if (inView) s.made++;
     const w = winner[p.gameId];
-    if (!w) return;
-    if (w === 'TIE') { s.t++; return; }
+    if (!w || w === 'TIE') { if (w && p.type === 2) s.t++; return; }
     const ok = w === p.team;
-    s[ok ? 'w' : 'l']++;
     if (inView) s[ok ? 'ww' : 'wl']++;
+    if (p.type === 2) s[ok ? 'w' : 'l']++;
+    else { s[ok ? 'pw' : 'pl']++; if (ok) s.pp += PLAYOFF_POINTS[p.week] || 1; }
   });
   // Skipped = finished games with no pick. Streak = run of rights (+) or wrongs (-) up to the latest finished pick.
   finished.sort((x, y) => kick[x.id] - kick[y.id]);
   players.forEach((n) => {
     const s = stats[n];
     finished.forEach((f) => {
-      if (!mine[n][f.id]) { s.sk++; if (f.key === viewKey) s.wsk++; }
+      if (!mine[n][f.id]) { if (f.regular) s.sk++; if (f.key === viewKey) s.wsk++; }
     });
     for (let i = finished.length - 1; i >= 0; i--) {
       const pick = mine[n][finished[i].id], w = winner[finished[i].id];
@@ -184,7 +199,8 @@ function getWeek_(body) {
       s.streak += d;
     }
   });
-  const standings = players.map((n) => stats[n]).sort((a, b) => b.w - a.w || a.l - b.l || a.name.localeCompare(b.name));
+  const playoffs = type === 3;
+  const standings = players.map((n) => stats[n]).sort((a, b) => (playoffs ? b.pp - a.pp : 0) || b.w - a.w || a.l - b.l || a.name.localeCompare(b.name));
 
   const weekGames = games[viewKey] || [];
   const ids = {};
@@ -198,7 +214,7 @@ function getWeek_(body) {
   return {
     me: me.name, players, season, type, week, now: Date.now(),
     current: { type: cur.type, week: cur.week },
-    weeks: WEEKS, games: weekGames, picks: weekPicks, standings,
+    weeks: WEEKS, games: weekGames, picks: weekPicks, standings, playoffs, playoffPoints: PLAYOFF_POINTS,
   };
 }
 
@@ -230,6 +246,11 @@ function savePick_(body) {
   } finally {
     lock.releaseLock();
   }
+  try {
+    const k = type + '-' + week, one = {};
+    one[k] = loadWeeks_(cur.season, [k])[k];
+    syncSheet_(cur.season, one, readPicks_().filter((p) => p.season === cur.season));
+  } catch (err) { console.error('Sheet sync failed: ' + (err && err.message || err)); }
   return { gameId, team };
 }
 
@@ -324,6 +345,100 @@ function parseGames_(data) {
   });
   games.sort((x, y) => Date.parse(x.t) - Date.parse(y.t) || x.id.localeCompare(y.id));
   return games;
+}
+
+// ---------------------------------------------------------------------------
+// Keeping the original "Pick 'Em" tab filled in
+
+const AFC = ['BAL', 'BUF', 'CIN', 'CLE', 'DEN', 'HOU', 'IND', 'JAX', 'KC', 'LV', 'LAC', 'MIA', 'NE', 'NYJ', 'PIT', 'TEN'];
+
+/** The tab's blocks in order: 18 regular weeks, then Wild Card, Divisional, Conference, Super Bowl. */
+function legacyBlocks_(rows) {
+  const order = WEEKS.map((w) => w.type + '-' + w.week);
+  const blocks = [];
+  rows.forEach((r, i) => {
+    const a = norm_(r[0]), b = norm_(r[1]);
+    if (!((a === 'away' && b === 'home') || (a === 'afc' && b === 'nfc'))) return;
+    const players = {};
+    for (let c = 3; c < r.length; c++) if (String(r[c]).trim()) players[String(r[c]).trim()] = c;
+    let weekRow = -1;
+    for (let j = i + 1; j < rows.length && j < i + 40; j++) {
+      if (/^week$/i.test(String(rows[j][2]).trim())) { weekRow = j; break; }
+      if (norm_(rows[j][0]) === 'away') break;
+    }
+    blocks.push({ key: order[blocks.length], header: i, weekRow, players, sb: a === 'afc' });
+  });
+  return blocks;
+}
+
+/**
+ * Writes the app's picks into the original tab for the weeks it manages:
+ * fills in empty game rows from the schedule, puts each pick under the
+ * player's name (as the team's name, e.g. "Seahawks"), and sets the Week row
+ * to each player's number of correct picks once games have finished. Only
+ * changed cells are written. `games` is { "type-week": [games] }.
+ */
+function syncSheet_(season, games, picks) {
+  const sh = ss_().getSheetByName(LEGACY_TAB);
+  if (!sh) return;
+  const rows = sh.getDataRange().getDisplayValues();
+  const blocks = legacyBlocks_(rows);
+  const byGame = {};
+  picks.forEach((p) => ((byGame[p.gameId] = byGame[p.gameId] || {})[p.player] = p.team));
+  const writes = [];
+  const put = (r, c, v) => {
+    const have = String((rows[r] || [])[c] == null ? '' : rows[r][c]).trim();
+    if (have !== String(v)) { writes.push([r + 1, c + 1, v]); (rows[r] = rows[r] || [])[c] = String(v); }
+  };
+
+  blocks.forEach((b) => {
+    const wk = games[b.key];
+    if (!wk || !wk.length || b.weekRow < 0) return;
+    const [type, week] = b.key.split('-').map(Number);
+    if (type === 2 && week < MIRROR_FROM_WEEK) return;
+    const used = {};
+    const correct = {};
+    Object.keys(b.players).forEach((n) => (correct[n] = 0));
+    let anyFinal = false;
+    wk.forEach((g) => {
+      // Find this game's row, or claim the first empty one.
+      let row = -1;
+      for (let r = b.header + 1; r < b.weekRow; r++) {
+        const x = teamAbbr_(rows[r][0]), y = teamAbbr_(rows[r][1]);
+        if ((x === g.a.ab && y === g.h.ab) || (x === g.h.ab && y === g.a.ab)) { row = r; break; }
+      }
+      if (row < 0) {
+        for (let r = b.header + 1; r < b.weekRow; r++) {
+          if (!used[r] && !String(rows[r][0] || '').trim() && !String(rows[r][1] || '').trim()) { row = r; break; }
+        }
+        if (row < 0) return; // no room in this block
+        let first = g.a, second = g.h;
+        if (b.sb && AFC.indexOf(g.h.ab) >= 0) { first = g.h; second = g.a; } // AFC | NFC columns
+        put(row, 0, first.name);
+        put(row, 1, second.name);
+      }
+      used[row] = true;
+      const name = { [g.a.ab]: g.a.name, [g.h.ab]: g.h.name };
+      const gp = byGame[g.id] || {};
+      Object.keys(b.players).forEach((n) => {
+        const pick = gp[n] || '';
+        put(row, b.players[n], pick ? name[pick] || pick : '');
+        if (g.w && g.w !== 'TIE' && pick === g.w) correct[n]++;
+      });
+      if (g.w) anyFinal = true;
+    });
+    if (anyFinal) Object.keys(b.players).forEach((n) => put(b.weekRow, b.players[n], correct[n]));
+  });
+  writes.forEach(([r, c, v]) => sh.getRange(r, c).setValue(v));
+  return writes.length;
+}
+
+/** Run from the editor to fill in the original tab right away. */
+function syncSheet() {
+  const season = currentWeek_().season;
+  const keys = WEEKS.map((w) => w.type + '-' + w.week);
+  const n = syncSheet_(season, loadWeeks_(season, keys), readPicks_().filter((p) => p.season === season));
+  Logger.log('Updated ' + n + ' cells.');
 }
 
 // ---------------------------------------------------------------------------

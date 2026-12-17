@@ -6,6 +6,8 @@ Our weekly NFL pick 'em, just for fun. A static page on GitHub Pages (`index.htm
 - **Games and scores** come from ESPN's public NFL scoreboard, so nobody types in the schedule or results. Each game locks at kickoff.
 - **Picks** are saved one row per player per game in the **App Picks** tab. The first time the script runs, it copies the season so far from the original **Pick 'Em** tab (nicknames like "Hawks" and "Commies" and small typos are understood; jokes are skipped).
 - **Standings** rank by wins. A skipped game isn't a loss, but it's a win you didn't get, and skips are counted separately. Win % only counts games picked; ties count neither way.
+- **The original Pick 'Em tab stays filled in** from Week 15 on (`MIRROR_FROM_WEEK`): empty game rows get the schedule, each pick goes under the player's name, and the Week row gets each player's correct picks as games finish (the tab's Total/Points formulas do the rest). The app is the source of truth for those weeks, so edit picks in the app, not the sheet.
+- **Playoffs** are their own contest, like the sheet: 1 point per correct pick in the Wild Card round, 2 Divisional, 3 Conference, 4 Super Bowl.
 - **Over/unders** are read from the **Win-Loss O/U** tab and checked against each team's real record.
 
 ## Setup
@@ -37,4 +39,5 @@ Repo **Settings → Pages**: deploy from branch `main`, folder `/ (root)`. The s
 
 ## Handy editor functions
 - `importFromSheet` copies any picks from the original tab that aren't in App Picks yet. Safe to run again.
+- `syncSheet` fills in the original tab right away (it also runs on its own after each pick and every 10 minutes while people use the app).
 - `clearCache` forgets saved ESPN results, if a score ever looks wrong.

@@ -365,7 +365,8 @@
         '<div><b>' + medal + ord(rank) + '</b><small>Place</small></div>' +
         '<div class="extra">' + streakText(mine.streak) +
         '<span>' + (rank === 1 ? '👑 You’re in the lead' : '🎯 ' + lead + ' behind the leader') + '</span>' +
-        (mine.sk ? '<span>⏭️ ' + mine.sk + ' skipped</span>' : '') + '</div>');
+        (mine.sk ? '<span>⏭️ ' + mine.sk + ' skipped</span>' : '') +
+        (mine.pw + mine.pl ? '<span>🏆 ' + mine.pp + ' playoff pts</span>' : '') + '</div>');
 
       document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === state.view)));
       $('weeknav').hidden = state.view === 'ou';
@@ -523,18 +524,21 @@
       const wl = esc(wk.label || 'Week');
       let place = 0;
       const rows = d.standings.map((s, i) => {
-        if (!i || d.standings[i - 1].w !== s.w) place = i + 1;
+        const score = (x) => (d.playoffs ? x.pp : x.w);
+        if (!i || score(d.standings[i - 1]) !== score(s)) place = i + 1;
         const badge = ['', '🥇', '🥈', '🥉'][place] || place;
         const thisWk = s.ww + s.wl ? s.ww + '–' + s.wl : s.made ? s.made + ' picked' : 'no picks yet';
         const streak = s.streak >= 3 ? ' · 🔥' + s.streak : s.streak <= -3 ? ' · 🥶' + -s.streak : '';
         return '<div class="row' + (s.name === d.me ? ' you' : '') + (place === 1 ? ' first' : '') + '"><div class="place">' + badge + '</div>' +
           '<div><div class="pn">' + esc(s.name) + (place === 1 ? ' 👑' : '') + '</div>' +
           '<div class="ps">' + s.w + '–' + s.l + ' · ' + pct(s.w, s.l) + ' · ' + s.sk + ' skipped' + streak + '</div>' +
-          '<div class="ps">' + wl + ': ' + thisWk + (s.wsk ? ' · ' + s.wsk + ' skipped' : '') + '</div></div>' +
-          '<div class="pw"><b>' + s.w + '</b><small>Wins</small></div></div>';
+          '<div class="ps">' + wl + ': ' + thisWk + (s.wsk ? ' · ' + s.wsk + ' skipped' : '') + '</div>' +
+          (d.playoffs ? '<div class="ps">Playoffs: ' + s.pw + '–' + s.pl + '</div>' : '') +
+          '</div><div class="pw"><b>' + score(s) + '</b><small>' + (d.playoffs ? 'Points' : 'Wins') + '</small></div></div>';
       }).join('');
       patch($('view'), '<div class="board">' + rows + '</div>' +
-        '<p class="note">Ranked by wins. A skipped game isn’t a loss, but it’s a win you didn’t get. Win % only counts games you picked, and ties count neither way.</p>' +
+        (d.playoffs ? '<p class="note">🏆 Playoffs are their own contest, ranked by points: each correct pick is worth 1 in the Wild Card round, 2 in the Divisional round, 3 in the Conference round and 4 in the Super Bowl.</p>' : '') +
+        '<p class="note">Regular season is ranked by wins. A skipped game isn’t a loss, but it’s a win you didn’t get. Win % only counts games you picked, and ties count neither way.</p>' +
         '<button class="linkbtn oulink" id="ou-open">Season win-total over/unders →</button>');
     }
 
