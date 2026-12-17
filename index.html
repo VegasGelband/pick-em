@@ -29,7 +29,7 @@
   <style>
     :root {
       --field: #12a150; --field2: #0b7a3b; --deep: #075c2c;
-      --panel: rgba(255,255,255,.12); --card: rgba(255,255,255,.16); --card2: rgba(255,255,255,.26);
+      --panel: rgba(255,255,255,.13); --card: rgba(255,255,255,.16); --card2: rgba(255,255,255,.26);
       --ink: #ffffff; --muted: rgba(255,255,255,.78); --gold: #ffd23f; --gold-ink: #3a2a00;
       --good: #5dff9b; --bad: #ff6b6b; --line: rgba(255,255,255,.18); --radius: 18px;
     }
@@ -73,7 +73,7 @@
     /* My record */
     .me {
       margin: 14px 0 12px; padding: 14px 8px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line);
-      display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      display: grid; grid-template-columns: repeat(3, 1fr); text-align: center;
       box-shadow: 0 10px 30px rgba(0,0,0,.15);
     }
     .me div + div { border-left: 1px solid var(--line); }
@@ -99,7 +99,7 @@
 
     /* Games */
     .day { display: inline-block; margin: 22px 0 10px; font-size: 13px; font-weight: 800; color: var(--deep); background: #fff; padding: 5px 12px; border-radius: 999px; text-transform: uppercase; letter-spacing: .08em; box-shadow: 0 3px 0 rgba(0,0,0,.12); }
-    .game { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; margin-bottom: 12px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+    .game { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; margin-bottom: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
     .ghead { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); padding: 0 4px 8px; font-weight: 600; }
     .ghead .live { color: #fff; background: #e5383b; padding: 2px 8px; border-radius: 999px; font-weight: 800; animation: blink 1.6s infinite; }
     @keyframes blink { 50% { opacity: .65; } }
@@ -108,7 +108,7 @@
     .team {
       --tc: #2b8a52; position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px 10px;
       border-radius: 16px; background: rgba(255,255,255,.92); color: #13301f; border: 3px solid transparent; cursor: pointer; min-height: 116px;
-      transition: transform .1s ease, background .2s, border-color .2s, box-shadow .2s; user-select: none; -webkit-user-select: none;
+      transition: transform .08s ease; user-select: none; -webkit-user-select: none;
       box-shadow: 0 4px 0 rgba(0,0,0,.15);
     }
     .team:active:not(:disabled) { transform: translateY(2px) scale(.97); box-shadow: 0 2px 0 rgba(0,0,0,.15); }
@@ -149,7 +149,7 @@
 
     /* Standings */
     .board { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
-    .row { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+    .row { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
     .row.you { background: rgba(255,210,63,.22); border-color: var(--gold); }
     .row.first { background: linear-gradient(90deg, rgba(255,210,63,.35), rgba(255,255,255,.12)); }
     .row .place { font-size: 26px; text-align: center; font-weight: 900; }
@@ -367,21 +367,7 @@
         '<span>' + (rank === 1 ? '👑 You’re in the lead' : '🎯 ' + lead + ' behind the leader') + '</span>' +
         (mine.sk ? '<span>⏭️ ' + mine.sk + ' skipped</span>' : '') + '</div>');
 
-      // One click handler for everything inside the view, so in-place updates keep working.
-    $('view').addEventListener('click', (e) => {
-      const team = e.target.closest('.team');
-      if (team) return tapTeam(team.dataset.g, team.dataset.t);
-      const crowd = e.target.closest('.crowd');
-      if (crowd) {
-        const id = crowd.dataset.g;
-        state.open.has(id) ? state.open.delete(id) : state.open.add(id);
-        return renderPicks();
-      }
-      if (e.target.closest('#ou-open')) { state.view = 'ou'; render(); window.scrollTo(0, 0); return; }
-      if (e.target.closest('#ou-back')) { state.view = 'standings'; render(); }
-    });
-
-    document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === state.view)));
+      document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === state.view)));
       $('weeknav').hidden = state.view === 'ou';
 
       const i = d.weeks.findIndex((w) => w.type === d.type && w.week === d.week);
@@ -490,16 +476,22 @@
       const next = before === team ? '' : team;
       if (next) picks[d.me] = next; else delete picks[d.me];
       state.saving[gameId] = (state.saving[gameId] || 0) + 1;
+      // Light up the tapped team right away, then update the rest on the next frame.
+      document.querySelectorAll('.team[data-g="' + gameId + '"]').forEach((b) => {
+        const on = b.dataset.t === next;
+        b.classList.toggle('mine', on); b.classList.toggle('pop', on); b.setAttribute('aria-pressed', String(on));
+      });
       state.popped = next ? gameId + next : '';
-      render();
-      state.popped = '';
+      clearTimeout(state.popTimer);
+      state.popTimer = setTimeout(() => (state.popped = ''), 400);
+      requestAnimationFrame(render);
       if (next) {
         celebrate(document.querySelector('.team[data-g="' + gameId + '"][data-t="' + next + '"]'));
         if (!wasAllIn && d.games.every((x) => (d.picks[x.id] || {})[d.me])) toast('All picks are in! 🏈🎉', true);
       }
       const payload = { type: d.type, week: d.week, gameId, team: next };
       queue[gameId] = (queue[gameId] || Promise.resolve()).then(() => api('pick', payload)).then(() => {
-        state.saving[gameId]--; render();
+        state.saving[gameId]--;
       }).catch((err) => {
         state.saving[gameId]--;
         if (state.data === d) { if (before) picks[d.me] = before; else delete picks[d.me]; render(); }
@@ -572,6 +564,20 @@
         '<table><thead><tr><th></th><th>Over/under</th><th>Right–Wrong</th></tr></thead><tbody>' + board + '</tbody></table>' +
         '<p class="note">From the “Win-Loss O/U” tab. A pick counts once the team clinches the over or under.</p>' + teams);
     }
+
+    // One click handler for everything inside the view, so in-place updates keep working.
+    $('view').addEventListener('click', (e) => {
+      const team = e.target.closest('.team');
+      if (team) return tapTeam(team.dataset.g, team.dataset.t);
+      const crowd = e.target.closest('.crowd');
+      if (crowd) {
+        const id = crowd.dataset.g;
+        state.open.has(id) ? state.open.delete(id) : state.open.add(id);
+        return renderPicks();
+      }
+      if (e.target.closest('#ou-open')) { state.view = 'ou'; render(); window.scrollTo(0, 0); return; }
+      if (e.target.closest('#ou-back')) { state.view = 'standings'; render(); }
+    });
 
     document.querySelectorAll('.seg button').forEach((b) => (b.onclick = () => { state.view = b.dataset.view; render(); }));
 
