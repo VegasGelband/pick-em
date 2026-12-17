@@ -55,6 +55,25 @@
     h1 span { color: var(--gold); }
     h1 .ball { display: inline-block; font-size: 28px; transform: rotate(-20deg); margin-left: 4px; }
     .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .burger { width: 44px; height: 44px; border-radius: 12px; border: 0; background: rgba(255,255,255,.2); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px; cursor: pointer; flex: none; }
+    .burger span { display: block; width: 20px; height: 3px; border-radius: 2px; background: #fff; }
+    .burger:active { background: var(--gold); }
+    .burger:active span { background: var(--gold-ink); }
+    .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 40; }
+    .menu {
+      position: fixed; top: 0; bottom: 0; left: 0; width: min(300px, 82vw); z-index: 41; background: #0b5a2b;
+      padding: calc(20px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px;
+      transform: translateX(-105%); transition: transform .22s ease; box-shadow: 8px 0 30px rgba(0,0,0,.35);
+    }
+    .menu.open { transform: none; }
+    .menu-head { font-family: Fraunces, Georgia, serif; font-weight: 800; font-size: 26px; margin: 0 6px 14px; }
+    .menu-head span { color: var(--gold); }
+    .menu button[data-section] { display: flex; align-items: center; gap: 12px; text-align: left; border: 0; background: none; padding: 14px 12px; border-radius: 12px; font-size: 17px; font-weight: 700; cursor: pointer; }
+    .menu button[data-section][aria-current="true"] { background: #fff; color: var(--deep); }
+    .menu .mi { font-size: 22px; width: 28px; text-align: center; }
+    .menu-foot { margin-top: auto; padding: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+    .page-title { font-family: Fraunces, Georgia, serif; font-size: 26px; margin: 18px 0 0; text-shadow: 0 2px 0 rgba(0,0,0,.15); }
     .who { color: var(--muted); font-size: 14px; text-align: right; font-weight: 600; }
     .linkbtn { background: none; border: 0; padding: 4px 0; color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-size: 13px; font-weight: 500; }
 
@@ -211,7 +230,10 @@
 <body>
   <div class="wrap">
     <div class="top">
-      <h1>Pick <span>’Em</span><span class="ball">🏈</span></h1>
+      <div class="brand">
+        <button class="burger" id="burger" aria-label="Menu" aria-expanded="false" hidden><span></span><span></span><span></span></button>
+        <h1 id="title">Pick <span>’Em</span><span class="ball">🏈</span></h1>
+      </div>
       <div class="who" id="who" hidden><span id="who-name"></span><br><button class="linkbtn" id="signout">Sign out</button></div>
     </div>
 
@@ -231,7 +253,6 @@
       <div class="seg" role="tablist">
         <button role="tab" data-view="picks" aria-selected="true">Picks</button>
         <button role="tab" data-view="standings" aria-selected="false">Standings</button>
-        <button role="tab" data-view="history" aria-selected="false">History</button>
       </div>
       <div class="weeknav" id="weeknav">
         <button class="arrow" id="prev" aria-label="Previous week">‹</button>
@@ -240,6 +261,14 @@
       </div>
       <div id="view"></div>
     </section>
+    <div class="scrim" id="scrim" hidden></div>
+    <nav class="menu" id="menu" aria-hidden="true">
+      <div class="menu-head">Pick <span>’Em</span> 🏈</div>
+      <button data-section="pickem"><span class="mi">🏈</span>Weekly Pick ’Em</button>
+      <button data-section="ou"><span class="mi">📊</span>Over/Unders</button>
+      <button data-section="history"><span class="mi">📜</span>History</button>
+      <div class="menu-foot"><span id="menu-who"></span><button class="linkbtn" id="menu-signout">Sign out</button></div>
+    </nav>
     <div class="status" id="status">Loading…</div>
   </div>
   <div class="toast" id="toast" hidden></div>
@@ -280,7 +309,7 @@
 
     const state = {
       token: localStorage.getItem('pe:token') || '', data: null, view: 'picks', type: 0, week: 0,
-      open: new Set(), saving: {}, ou: null, credential: '',
+      open: new Set(), saving: {}, ou: null, credential: '', section: 'pickem',
     };
 
     async function api(action, payload) {
@@ -305,7 +334,7 @@
 
     // ---------------- Sign in ----------------
     function showSignIn() {
-      $('app').hidden = true; $('who').hidden = true; $('status').hidden = true; $('signin').hidden = false;
+      $('app').hidden = true; $('who').hidden = true; $('burger').hidden = true; $('status').hidden = true; $('signin').hidden = false;
       const go = () => {
         if (!window.google || !google.accounts) return setTimeout(go, 150);
         google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onGoogle, ux_mode: 'popup' });
@@ -387,7 +416,11 @@
         (mine.pw + mine.pl ? '<span>🏆 ' + mine.pp + ' playoff pts</span>' : '') + '</div>');
 
       document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === state.view)));
-      $('weeknav').hidden = state.view === 'ou' || state.view === 'history';
+      const pe = state.section === 'pickem';
+      $('me').hidden = !pe; document.querySelector('.seg').hidden = !pe; $('weeknav').hidden = !pe;
+      $('burger').hidden = false;
+      $('menu-who').textContent = 'Signed in as ' + d.me;
+      document.querySelectorAll('.menu button[data-section]').forEach((b) => b.setAttribute('aria-current', String(b.dataset.section === state.section)));
 
       const i = d.weeks.findIndex((w) => w.type === d.type && w.week === d.week);
       const w = d.weeks[i] || { label: 'Week ' + d.week };
@@ -408,10 +441,10 @@
       $('wk-prog').hidden = !d.games.length || !open;
       $('wk-prog').firstChild.style.width = (d.games.length ? 100 * made / d.games.length : 0) + '%';
 
-      if (state.view === 'picks') renderPicks();
-      else if (state.view === 'standings') renderStandings();
-      else if (state.view === 'history') renderHistory();
-      else renderOU();
+      if (state.section === 'ou') renderOU();
+      else if (state.section === 'history') renderHistory();
+      else if (state.view === 'picks') renderPicks();
+      else renderStandings();
     }
 
     function streakText(n) {
@@ -559,17 +592,16 @@
       }).join('');
       patch($('view'), '<div class="board">' + rows + '</div>' +
         (d.playoffs ? '<p class="note">🏆 Playoffs are their own contest, ranked by points: each correct pick is worth 1 in the Wild Card round, 2 in the Divisional round, 3 in the Conference round and 4 in the Super Bowl.</p>' : '') +
-        '<p class="note">Regular season is ranked by wins. Picks lock 10 minutes after kickoff, and a missed game isn’t a loss, but it’s a win you didn’t get. Win % only counts games you picked, and ties count neither way.</p>' +
-        '<button class="linkbtn oulink" id="ou-open">Season win-total over/unders →</button>');
+        '<p class="note">Regular season is ranked by wins. Picks lock 10 minutes after kickoff, and a missed game isn’t a loss, but it’s a win you didn’t get. Win % only counts games you picked, and ties count neither way.</p>');
     }
 
     // ---------------- History ----------------
     async function renderHistory() {
       const d = state.data;
       if (!state.hist) {
-        patch($('view'), '<div class="status">Loading history…</div>');
+        patch($('view'), '<div class="page-title">📜 History</div><div class="status">Loading history…</div>');
         try { state.hist = (await api('history')).seasons; } catch (err) { patch($('view'), '<div class="status">' + esc(err.message) + '</div>'); return; }
-        if (state.view !== 'history') return;
+        if (state.section !== 'history') return;
       }
       // Past seasons from the old sheets, plus this season live.
       const rows = state.hist.filter((r) => r.season !== d.season).concat(d.standings.map((s) => ({
@@ -625,7 +657,7 @@
         '<tr class="' + (p.name === d.me ? 'you' : '') + '"><td>' + (p.reg + p.po ? '🏆'.repeat(Math.min(3, p.reg + p.po)) : '') + '</td><td>' + esc(p.name) +
         '</td><td>' + p.seasons + '</td><td>' + p.w + '–' + p.l + '</td><td>' + pct(p.w, p.l) + '</td><td>' + p.reg + '/' + p.po + '</td></tr>').join('');
 
-      patch($('view'), '<div class="awards">' + awards + '</div>' +
+      patch($('view'), '<div class="page-title">📜 History</div><div class="awards">' + awards + '</div>' +
         '<div class="h-title">Champions</div><div class="champs">' + champHtml + '</div>' +
         '<div class="h-title">All-time</div><table class="alltime"><thead><tr><th></th><th>Player</th><th>Yrs</th><th>Record</th><th>Win %</th><th>Titles</th></tr></thead><tbody>' + table + '</tbody></table>' +
         '<p class="note">Records come from each week’s score in the old sheets. Titles are regular season / playoffs. Weeks after the regular season count as playoffs, scored the way each year’s sheet did it. ' + d.season + ' counts toward careers but doesn’t award titles until it’s over.</p>');
@@ -634,9 +666,9 @@
     async function renderOU() {
       const d = state.data;
       if (!state.ou) {
-        patch($('view'), '<button class="linkbtn" id="ou-back">← Back</button><div class="status">Loading over/unders…</div>');
+        patch($('view'), '<div class="page-title">📊 Over/Unders</div><div class="status">Loading over/unders…</div>');
         try { state.ou = await api('ou'); } catch (err) { $('view').querySelector('.status').textContent = err.message; return; }
-        if (state.view !== 'ou') return;
+        if (state.section !== 'ou') return;
       }
       const o = state.ou;
       const board = o.standings.map((s) => '<tr class="' + (s.name === d.me ? 'you' : '') + '"><td></td><td>' + esc(s.name) + '</td><td>' + s.right + '–' + s.wrong + '</td></tr>').join('');
@@ -653,7 +685,7 @@
           (t.outcome ? '<span class="tag ' + esc(t.outcome) + '">' + label[t.outcome] + '</span>' : '<span class="tag">Line ' + t.line + '</span>') + '</div>' +
           '<div class="ou-row"><span class="ln">' + rec + ' · line ' + t.line + sub + '</span></div><div class="ou-picks">' + picks + '</div></div>';
       }).join('');
-      patch($('view'), '<button class="linkbtn" id="ou-back" style="margin-top:14px">← Back to standings</button>' +
+      patch($('view'), '<div class="page-title">📊 Over/Unders</div>' +
         '<table><thead><tr><th></th><th>Over/under</th><th>Right–Wrong</th></tr></thead><tbody>' + board + '</tbody></table>' +
         '<p class="note">From the “Win-Loss O/U” tab. A pick counts once the team clinches the over or under.</p>' + teams);
     }
@@ -668,9 +700,19 @@
         state.open.has(id) ? state.open.delete(id) : state.open.add(id);
         return renderPicks();
       }
-      if (e.target.closest('#ou-open')) { state.view = 'ou'; render(); window.scrollTo(0, 0); return; }
-      if (e.target.closest('#ou-back')) { state.view = 'standings'; render(); }
     });
+
+    // Hamburger menu: Weekly Pick 'Em, Over/Unders, History.
+    function setMenu(open) {
+      $('menu').classList.toggle('open', open); $('scrim').hidden = !open;
+      $('menu').setAttribute('aria-hidden', String(!open)); $('burger').setAttribute('aria-expanded', String(open));
+    }
+    $('burger').onclick = () => setMenu(true);
+    $('scrim').onclick = () => setMenu(false);
+    document.querySelectorAll('.menu button[data-section]').forEach((b) => (b.onclick = () => {
+      state.section = b.dataset.section; setMenu(false); render(); window.scrollTo(0, 0);
+    }));
+    $('menu-signout').onclick = () => { setMenu(false); signOut(false); };
 
     document.querySelectorAll('.seg button').forEach((b) => (b.onclick = () => { state.view = b.dataset.view; render(); }));
 
