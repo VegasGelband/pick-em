@@ -230,12 +230,22 @@ function getWeek_(body) {
     if (p.type === 2) s[ok ? 'w' : 'l']++;
     else { s[ok ? 'pw' : 'pl']++; if (ok) s.pp += PLAYOFF_POINTS[p.week] || 1; }
   });
+  // Weeks where only a number was typed in the sheet count as that many wins.
+  let manual = {};
+  try { manual = manualScores_(); } catch (err) { console.error('Manual scores failed: ' + (err && err.message || err)); }
+  players.forEach((n) => {
+    Object.keys(manual[n] || {}).forEach((k) => {
+      const m = manual[n][k], s = stats[n];
+      s.w += m.w; s.l += m.l;
+      if (k === viewKey) { s.ww += m.w; s.wl += m.l; }
+    });
+  });
   // Missed = finished games with no pick. Streak = run of rights (+) or wrongs (-) up to the latest finished pick.
   finished.sort((x, y) => kick[x.id] - kick[y.id]);
   players.forEach((n) => {
     const s = stats[n];
     finished.forEach((f) => {
-      if (!mine[n][f.id]) { if (f.regular) s.sk++; if (f.key === viewKey) s.wsk++; }
+      if (!mine[n][f.id] && !(manual[n] && manual[n][f.key])) { if (f.regular) s.sk++; if (f.key === viewKey) s.wsk++; }
     });
     for (let i = finished.length - 1; i >= 0; i--) {
       const pick = mine[n][finished[i].id], w = winner[finished[i].id];
@@ -401,6 +411,35 @@ function parseGames_(data) {
 const AFC = ['BAL', 'BUF', 'CIN', 'CLE', 'DEN', 'HOU', 'IND', 'JAX', 'KC', 'LV', 'LAC', 'MIA', 'NE', 'NYJ', 'PIT', 'TEN'];
 
 /** The tab's blocks in order: 18 regular weeks, then Wild Card, Divisional, Conference, Super Bowl. */
+/**
+ * Weekly numbers typed into the original tab for players who didn't type
+ * picks that week (before the app took over). Returns
+ * { player: { "2-5": { w, l } } }. Cached for 10 minutes.
+ */
+function manualScores_() {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('manualScores');
+  if (hit) return JSON.parse(hit);
+  const out = {};
+  const sh = ss_().getSheetByName(LEGACY_TAB);
+  if (sh) {
+    const rows = sh.getDataRange().getDisplayValues();
+    legacyBlocks_(rows).forEach((b) => {
+      if (!b.key || b.key.charAt(0) !== '2' || +b.key.split('-')[1] >= MIRROR_FROM_WEEK || b.weekRow < 0) return;
+      const count = (c) => { let k = 0; for (let g = b.header + 1; g < b.weekRow; g++) if (String(rows[g][c] || '').trim()) k++; return k; };
+      let games = 0;
+      Object.keys(b.players).forEach((n) => (games = Math.max(games, count(b.players[n]))));
+      Object.keys(b.players).forEach((n) => {
+        const score = parseFloat(rows[b.weekRow][b.players[n]]);
+        if (!(score > 0) || count(b.players[n])) return;
+        (out[n] = out[n] || {})[b.key] = { w: score, l: Math.max(0, games - score) };
+      });
+    });
+  }
+  cache.put('manualScores', JSON.stringify(out), 600);
+  return out;
+}
+
 function legacyBlocks_(rows) {
   const order = WEEKS.map((w) => w.type + '-' + w.week);
   const blocks = [];
@@ -607,15 +646,23 @@ function parseSeason_(rows, year) {
     const cols = {};
     (rows[header] || []).forEach((x, c) => { if (String(x).trim() && names.indexOf(String(x).trim().toLowerCase()) >= 0) cols[cap_(x)] = c; });
     const playoff = block > regWeeks;
+    // Games this week = the most picks anyone typed in.
+    let gamesInBlock = 0;
+    Object.keys(cols).forEach((n) => { let k = 0; for (let g = header + 1; g < r; g++) if (cell(g, cols[n])) k++; gamesInBlock = Math.max(gamesInBlock, k); });
     Object.keys(cols).forEach((n) => {
       const c = cols[n];
       const score = parseFloat(cell(r, c));
       if (isNaN(score)) return; // week not scored for this player
       let picks = 0;
       for (let g = header + 1; g < r; g++) if (cell(g, c)) picks++;
-      if (!picks) return; // scored without any picks typed in: ignore that week
+      let lost;
+      if (picks) lost = Math.max(0, picks - score); // a game left blank is a miss, not a loss
+      else {
+        // No picks typed, only a weekly number: count it, with every other game as a loss.
+        if (!(score > 0)) return;
+        lost = Math.max(0, gamesInBlock - score);
+      }
       const s = get(n);
-      const lost = Math.max(0, picks - score); // a game left blank is a miss, not a loss
       if (playoff) { s.pw += score; s.pl += lost; }
       else {
         s.w += score; s.l += lost; s.weeks++;
@@ -871,7 +918,6 @@ function importFromSheet() {
 /** Run once from the editor to grant permissions and create the tabs. */
 function authorize() {
   ensureSetup_();
-  MailApp.getRemainingDailyQuota(); // asks for permission to send sign-in codes
   if (!readPicks_().length) importFromSheet(); // first run, or an earlier import failed
   Logger.log('Current week: ' + JSON.stringify(currentWeek_()));
   Logger.log('Players: ' + getPlayers_().map((p) => p.name + (p.email ? ' (' + p.email + ')' : '')).join(', '));
