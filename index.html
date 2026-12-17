@@ -87,6 +87,14 @@
     .claim { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
     .claim button { padding: 18px; border-radius: 14px; background: var(--card); border: 2px solid var(--line); font-weight: 700; font-size: 18px; cursor: pointer; }
     .claim button:active { background: var(--gold); color: var(--gold-ink); }
+    .or-email { margin-top: 22px; }
+    .em { display: flex; flex-direction: column; gap: 10px; max-width: 320px; margin: 14px auto 0; }
+    .em input { font: inherit; font-size: 17px; padding: 14px 16px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); color: inherit; text-align: center; }
+    .em input#em-code { letter-spacing: .35em; font-size: 22px; font-weight: 700; }
+    .em button { padding: 14px; border-radius: 14px; border: 0; background: var(--gold); color: var(--gold-ink); font-weight: 800; font-size: 17px; cursor: pointer; }
+    .em button:disabled { opacity: .6; }
+    .em-step2 { display: flex; flex-direction: column; gap: 10px; }
+    .em .hint { color: var(--muted); font-size: 14px; margin: 0; }
     .err { color: #ffe0e0; background: rgba(160,0,0,.35); border-radius: 10px; margin-top: 16px; font-size: 14px; }
     .err:not(:empty) { padding: 10px; }
 
@@ -242,8 +250,20 @@
 
     <section id="signin" class="signin" hidden>
       <span class="big">🏈</span>
-      <p>Our weekly NFL picks. Sign in with Google to make yours and see how everyone’s doing.</p>
+      <p>Our weekly NFL picks. Sign in to make yours and see how everyone’s doing.</p>
       <div id="gbtn"></div>
+      <div id="email-area">
+        <button class="linkbtn or-email" id="em-toggle">No Google account? Sign in with an email code</button>
+        <div class="em" id="em" hidden>
+          <input id="em-addr" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
+          <button id="em-send">Send code</button>
+          <div id="em-step2" class="em-step2" hidden>
+            <p class="hint" id="em-sent"></p>
+            <input id="em-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
+            <button id="em-verify">Sign in</button>
+          </div>
+        </div>
+      </div>
       <div id="claim" hidden>
         <p style="margin:26px 0 0">Which player are you? (You only do this once.)</p>
         <div class="claim" id="claim-names"></div>
@@ -353,17 +373,46 @@
         const out = await api('signin', { credential: state.credential, claim: claim || '' });
         if (out.needsClaim) {
           if (!out.open.length) throw new Error(out.email + ' isn’t on the player list. Ask Vegas to add it in the “App Players” tab.');
-          $('gbtn').hidden = true; $('claim').hidden = false;
+          $('gbtn').hidden = true; $('email-area').hidden = true; $('claim').hidden = false;
           $('claim-names').innerHTML = out.open.map((n) => '<button data-n="' + esc(n) + '">' + esc(n) + '</button>').join('');
           $('claim-names').querySelectorAll('button').forEach((b) => (b.onclick = () => onGoogle(null, b.dataset.n)));
           return;
         }
-        state.token = out.token;
-        localStorage.setItem('pe:token', out.token);
-        $('signin').hidden = true; $('claim').hidden = true; $('gbtn').hidden = false;
-        load();
+        finishSignIn(out.token);
       } catch (err) { $('signin-err').textContent = err.message; }
     }
+
+    function finishSignIn(token) {
+      state.token = token;
+      localStorage.setItem('pe:token', token);
+      $('signin').hidden = true; $('claim').hidden = true; $('gbtn').hidden = false; $('email-area').hidden = false;
+      load();
+    }
+    $('em-toggle').onclick = () => { $('em').hidden = false; $('em-toggle').hidden = true; $('em-addr').focus(); };
+    $('em-send').onclick = async () => {
+      $('signin-err').textContent = '';
+      const email = $('em-addr').value.trim();
+      $('em-send').disabled = true; $('em-send').textContent = 'Sending…';
+      try {
+        await api('emailcode', { email });
+        $('em-step2').hidden = false;
+        $('em-sent').textContent = 'We emailed a 6-digit code to ' + email + '. It can take a minute (check spam too).';
+        $('em-send').textContent = 'Resend code';
+        $('em-code').focus();
+      } catch (err) { $('signin-err').textContent = err.message; $('em-send').textContent = 'Send code'; }
+      $('em-send').disabled = false;
+    };
+    const verifyCode = async () => {
+      $('signin-err').textContent = '';
+      $('em-verify').disabled = true;
+      try {
+        const out = await api('emailverify', { email: $('em-addr').value.trim(), code: $('em-code').value });
+        finishSignIn(out.token);
+      } catch (err) { $('signin-err').textContent = err.message; }
+      $('em-verify').disabled = false;
+    };
+    $('em-verify').onclick = verifyCode;
+    $('em-code').oninput = () => { if ($('em-code').value.replace(/\D/g, '').length === 6) verifyCode(); };
 
     function signOut(expired) {
       if (!expired && state.token) api('signout').catch(() => {});

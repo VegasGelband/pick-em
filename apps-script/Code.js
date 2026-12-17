@@ -62,7 +62,7 @@ function doGet() {
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    const handlers = { signin: signIn_, week: getWeek_, pick: savePick_, signout: signOut_, ou: getOU_, history: getHistory_ };
+    const handlers = { signin: signIn_, emailcode: emailCode_, emailverify: emailVerify_, week: getWeek_, pick: savePick_, signout: signOut_, ou: getOU_, history: getHistory_ };
     const fn = handlers[body.action];
     if (!fn) throw new Error('Unknown action.');
     return json_(Object.assign({ ok: true }, fn(body)));
@@ -108,6 +108,50 @@ function signIn_(body) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// Email sign-in for players without a Google account. Only addresses Vegas
+// has typed into the "App Players" tab (column B, next to the name) can get a
+// code, so strangers can't claim a name.
+function emailCode_(body) {
+  const email = String(body.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Please enter a valid email address.');
+  ensureSetup_();
+  const me = getPlayers_().find((p) => p.email === email);
+  if (!me) throw new Error("That email isn't on the player list yet. Ask Vegas to add it.");
+  const cache = CacheService.getScriptCache();
+  if (cache.get('codeWait_' + email)) throw new Error('A code was just sent. Check your inbox (and spam), or try again in a minute.');
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  cache.put('code_' + email, JSON.stringify({ code, tries: 0 }), 600);
+  cache.put('codeWait_' + email, '1', 60);
+  MailApp.sendEmail({
+    to: email,
+    subject: "Your Pick 'Em code: " + code,
+    body: 'Hi ' + me.name + ',\n\nYour Pick \'Em sign-in code is ' + code + '. It works for 10 minutes.\n\nIf you didn\'t ask for this, you can ignore it.',
+    name: "Pick 'Em",
+  });
+  return { sent: true };
+}
+
+function emailVerify_(body) {
+  const email = String(body.email || '').trim().toLowerCase();
+  const code = String(body.code || '').replace(/\D/g, '');
+  const cache = CacheService.getScriptCache();
+  const raw = cache.get('code_' + email);
+  if (!raw) throw new Error('That code has expired. Tap "Send code" to get a new one.');
+  const rec = JSON.parse(raw);
+  if (rec.code !== code) {
+    rec.tries++;
+    if (rec.tries >= 5) { cache.remove('code_' + email); throw new Error('Too many tries. Tap "Send code" to get a new one.'); }
+    cache.put('code_' + email, JSON.stringify(rec), 600);
+    throw new Error("That code doesn't match. Try again.");
+  }
+  cache.remove('code_' + email);
+  const me = getPlayers_().find((p) => p.email === email);
+  if (!me) throw new Error("That email isn't on the player list.");
+  const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  PropertiesService.getScriptProperties().setProperty('sess_' + token, JSON.stringify({ email, at: Date.now() }));
+  return { token, name: me.name };
 }
 
 function signOut_(body) {
@@ -827,6 +871,7 @@ function importFromSheet() {
 /** Run once from the editor to grant permissions and create the tabs. */
 function authorize() {
   ensureSetup_();
+  MailApp.getRemainingDailyQuota(); // asks for permission to send sign-in codes
   if (!readPicks_().length) importFromSheet(); // first run, or an earlier import failed
   Logger.log('Current week: ' + JSON.stringify(currentWeek_()));
   Logger.log('Players: ' + getPlayers_().map((p) => p.name + (p.email ? ' (' + p.email + ')' : '')).join(', '));
