@@ -82,7 +82,7 @@
     .me .extra { grid-column: 1 / -1; border-left: 0 !important; border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; font-size: 14px; font-weight: 600; display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
 
     /* Tabs + week nav */
-    .seg { display: grid; grid-template-columns: 1fr 1fr; background: rgba(0,0,0,.18); border-radius: 14px; padding: 4px; gap: 4px; }
+    .seg { display: grid; grid-template-columns: 1fr 1fr 1fr; background: rgba(0,0,0,.18); border-radius: 14px; padding: 4px; gap: 4px; }
     .seg button { border: 0; background: none; padding: 11px; border-radius: 11px; font-weight: 700; font-size: 15px; cursor: pointer; color: var(--muted); }
     .seg button[aria-selected="true"] { background: #fff; color: var(--deep); box-shadow: 0 2px 8px rgba(0,0,0,.15); }
     .weeknav { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 4px; gap: 8px; }
@@ -182,6 +182,23 @@
     .tag.O { background: var(--good); color: #003b18; }
     .tag.U { background: var(--bad); color: #fff; }
 
+    /* History */
+    .h-title { font-family: Fraunces, Georgia, serif; font-size: 24px; margin: 24px 0 10px; text-shadow: 0 2px 0 rgba(0,0,0,.15); }
+    .awards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+    .award { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
+    .award .ic { font-size: 26px; }
+    .award .lb { font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-top: 4px; }
+    .award .nm { font-size: 19px; font-weight: 900; margin-top: 2px; }
+    .award .dt { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .champs { display: flex; flex-direction: column; gap: 6px; }
+    .champ { display: grid; grid-template-columns: 56px 1fr 1fr; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+    .champ .yr { font-family: Fraunces, Georgia, serif; font-size: 20px; font-weight: 800; color: var(--gold); }
+    .champ small { display: block; color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+    .champ b { font-size: 15px; }
+    .champ .live { color: var(--muted); font-weight: 600; font-size: 13px; }
+    .alltime td:nth-child(2) { font-weight: 700; }
+    .alltime th, .alltime td { padding: 11px 6px; font-size: 14px; white-space: nowrap; }
+
     .status { text-align: center; color: var(--muted); padding: 50px 10px; font-weight: 600; }
     .toast {
       position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%);
@@ -214,6 +231,7 @@
       <div class="seg" role="tablist">
         <button role="tab" data-view="picks" aria-selected="true">Picks</button>
         <button role="tab" data-view="standings" aria-selected="false">Standings</button>
+        <button role="tab" data-view="history" aria-selected="false">History</button>
       </div>
       <div class="weeknav" id="weeknav">
         <button class="arrow" id="prev" aria-label="Previous week">‹</button>
@@ -365,11 +383,11 @@
         '<div><b>' + medal + ord(rank) + '</b><small>Place</small></div>' +
         '<div class="extra">' + streakText(mine.streak) +
         '<span>' + (rank === 1 ? '👑 You’re in the lead' : '🎯 ' + lead + ' behind the leader') + '</span>' +
-        (mine.sk ? '<span>⏭️ ' + mine.sk + ' skipped</span>' : '') +
+        (mine.sk ? '<span>⏭️ ' + mine.sk + ' missed</span>' : '') +
         (mine.pw + mine.pl ? '<span>🏆 ' + mine.pp + ' playoff pts</span>' : '') + '</div>');
 
       document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === state.view)));
-      $('weeknav').hidden = state.view === 'ou';
+      $('weeknav').hidden = state.view === 'ou' || state.view === 'history';
 
       const i = d.weeks.findIndex((w) => w.type === d.type && w.week === d.week);
       const w = d.weeks[i] || { label: 'Week ' + d.week };
@@ -392,6 +410,7 @@
 
       if (state.view === 'picks') renderPicks();
       else if (state.view === 'standings') renderStandings();
+      else if (state.view === 'history') renderHistory();
       else renderOU();
     }
 
@@ -402,7 +421,8 @@
       return n < 0 ? '<span>😬 ' + -n + ' miss' + (n < -1 ? 'es' : '') + ' in a row</span>' : '';
     }
 
-    const started = (g) => g.st !== 'pre' || Date.now() >= Date.parse(g.t);
+    // Picks lock 10 minutes after the listed kickoff (the server checks too).
+    const started = (g) => g.st === 'post' || Date.now() >= Date.parse(g.t) + 10 * 60 * 1000;
 
     function renderPicks() {
       const d = state.data;
@@ -424,7 +444,8 @@
       const locked = started(g);
       const time = new Date(g.t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
       const left = g.st === 'pre' ? time + (g.tv ? ' · ' + esc(g.tv) : '') : g.st === 'in' ? '<span class="live">● ' + esc(g.detail) + '</span>' : esc(g.detail || 'Final');
-      const right = locked ? '🔒 Locked' : '';
+      const lockAt = Date.parse(g.t) + 10 * 60 * 1000;
+      const right = locked ? '🔒 Locked' : Date.now() >= Date.parse(g.t) ? '⏳ Locks at ' + new Date(lockAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
 
       const teamBtn = (s) => {
         const cls = ['team'];
@@ -531,15 +552,83 @@
         const streak = s.streak >= 3 ? ' · 🔥' + s.streak : s.streak <= -3 ? ' · 🥶' + -s.streak : '';
         return '<div class="row' + (s.name === d.me ? ' you' : '') + (place === 1 ? ' first' : '') + '"><div class="place">' + badge + '</div>' +
           '<div><div class="pn">' + esc(s.name) + (place === 1 ? ' 👑' : '') + '</div>' +
-          '<div class="ps">' + s.w + '–' + s.l + ' · ' + pct(s.w, s.l) + ' · ' + s.sk + ' skipped' + streak + '</div>' +
-          '<div class="ps">' + wl + ': ' + thisWk + (s.wsk ? ' · ' + s.wsk + ' skipped' : '') + '</div>' +
+          '<div class="ps">' + s.w + '–' + s.l + ' · ' + pct(s.w, s.l) + ' · ' + s.sk + ' missed' + streak + '</div>' +
+          '<div class="ps">' + wl + ': ' + thisWk + (s.wsk ? ' · ' + s.wsk + ' missed' : '') + '</div>' +
           (d.playoffs ? '<div class="ps">Playoffs: ' + s.pw + '–' + s.pl + '</div>' : '') +
           '</div><div class="pw"><b>' + score(s) + '</b><small>' + (d.playoffs ? 'Points' : 'Wins') + '</small></div></div>';
       }).join('');
       patch($('view'), '<div class="board">' + rows + '</div>' +
         (d.playoffs ? '<p class="note">🏆 Playoffs are their own contest, ranked by points: each correct pick is worth 1 in the Wild Card round, 2 in the Divisional round, 3 in the Conference round and 4 in the Super Bowl.</p>' : '') +
-        '<p class="note">Regular season is ranked by wins. A skipped game isn’t a loss, but it’s a win you didn’t get. Win % only counts games you picked, and ties count neither way.</p>' +
+        '<p class="note">Regular season is ranked by wins. Picks lock 10 minutes after kickoff, and a missed game isn’t a loss, but it’s a win you didn’t get. Win % only counts games you picked, and ties count neither way.</p>' +
         '<button class="linkbtn oulink" id="ou-open">Season win-total over/unders →</button>');
+    }
+
+    // ---------------- History ----------------
+    async function renderHistory() {
+      const d = state.data;
+      if (!state.hist) {
+        patch($('view'), '<div class="status">Loading history…</div>');
+        try { state.hist = (await api('history')).seasons; } catch (err) { patch($('view'), '<div class="status">' + esc(err.message) + '</div>'); return; }
+        if (state.view !== 'history') return;
+      }
+      // Past seasons from the old sheets, plus this season live.
+      const rows = state.hist.filter((r) => r.season !== d.season).concat(d.standings.map((s) => ({
+        season: d.season, name: s.name, w: s.w, l: s.l, pts: s.pp, pw: s.pw, pl: s.pl, best: 0, bestWeek: 0, live: true,
+      })));
+      if (!state.hist.length) {
+        patch($('view'), '<div class="status">No past seasons yet. Run <b>importHistory</b> in the Apps Script editor to load them.</div>');
+        return;
+      }
+      const seasons = [...new Set(rows.map((r) => r.season))].sort((a, b) => b - a);
+      const leaders = (list, key) => { const top = Math.max(...list.map((r) => r[key])); return top > 0 ? list.filter((r) => r[key] === top) : []; };
+      const champs = {};
+      seasons.forEach((y) => {
+        const yr = rows.filter((r) => r.season === y);
+        champs[y] = { reg: leaders(yr, 'w'), po: leaders(yr, 'pts'), live: yr.some((r) => r.live) };
+      });
+      // Career totals.
+      const people = {};
+      rows.forEach((r) => {
+        const p = people[r.name] = people[r.name] || { name: r.name, seasons: 0, w: 0, l: 0, pts: 0, pw: 0, pl: 0, reg: 0, po: 0, best: 0, bestAt: '' };
+        p.seasons++; p.w += r.w; p.l += r.l; p.pts += r.pts; p.pw += r.pw; p.pl += r.pl;
+        if (r.best > p.best) { p.best = r.best; p.bestAt = r.season + ', week ' + r.bestWeek; }
+      });
+      seasons.forEach((y) => {
+        if (champs[y].live) return; // no titles for a season still going
+        champs[y].reg.forEach((r) => people[r.name].reg++);
+        champs[y].po.forEach((r) => people[r.name].po++);
+      });
+      const all = Object.values(people);
+      const winPct = (p) => (p.w + p.l ? p.w / (p.w + p.l) : 0);
+      const top = (list, f) => { const m = Math.max(...list.map(f)); return list.filter((p) => f(p) === m); };
+      const names = (list) => list.map((p) => esc(p.name)).join(' & ');
+      const veterans = all.filter((p) => p.seasons >= 3);
+      const awards = [
+        ['👑', 'Most titles', top(all, (p) => p.reg + p.po), (p) => p.reg + ' regular · ' + p.po + ' playoff'],
+        ['📈', 'Best regular season', top(veterans.length ? veterans : all, winPct), (p) => pct(p.w, p.l) + ' career'],
+        ['🏆', 'Best in the playoffs', top(all, (p) => p.pts), (p) => p.pts + ' playoff points'],
+        ['💥', 'Best single week', top(all, (p) => p.best), (p) => p.best + ' right · ' + esc(p.bestAt)],
+        ['🎯', 'Most correct picks', top(all, (p) => p.w), (p) => p.w + ' all-time'],
+        ['📅', 'Iron man', top(all, (p) => p.seasons), (p) => p.seasons + ' seasons'],
+      ].map(([ic, lb, who, dt]) => '<div class="award"><div class="ic">' + ic + '</div><div class="lb">' + lb + '</div><div class="nm">' + names(who) + '</div><div class="dt">' + (who[0] ? dt(who[0]) : '') + '</div></div>').join('');
+
+      const champHtml = seasons.map((y) => {
+        const c = champs[y];
+        const who = (list) => list.length ? list.map((r) => esc(r.name)).join(' & ') : '—';
+        return '<div class="champ"><div class="yr">' + y + '</div>' +
+          (c.live ? '<div><small>Regular season</small><span class="live">leading: ' + who(c.reg) + '</span></div><div><small>Playoffs</small><span class="live">in progress</span></div>'
+            : '<div><small>Regular season</small><b>🏆 ' + who(c.reg) + '</b></div><div><small>Playoffs</small><b>' + (c.po.length ? '🏈 ' + who(c.po) : '—') + '</b></div>') +
+          '</div>';
+      }).join('');
+
+      const table = all.sort((a, b) => b.reg + b.po - (a.reg + a.po) || winPct(b) - winPct(a)).map((p) =>
+        '<tr class="' + (p.name === d.me ? 'you' : '') + '"><td>' + (p.reg + p.po ? '🏆'.repeat(Math.min(3, p.reg + p.po)) : '') + '</td><td>' + esc(p.name) +
+        '</td><td>' + p.seasons + '</td><td>' + p.w + '–' + p.l + '</td><td>' + pct(p.w, p.l) + '</td><td>' + p.reg + '/' + p.po + '</td></tr>').join('');
+
+      patch($('view'), '<div class="awards">' + awards + '</div>' +
+        '<div class="h-title">Champions</div><div class="champs">' + champHtml + '</div>' +
+        '<div class="h-title">All-time</div><table class="alltime"><thead><tr><th></th><th>Player</th><th>Yrs</th><th>Record</th><th>Win %</th><th>Titles</th></tr></thead><tbody>' + table + '</tbody></table>' +
+        '<p class="note">Records come from each week’s score in the old sheets. Titles are regular season / playoffs. Weeks after the regular season count as playoffs, scored the way each year’s sheet did it. ' + d.season + ' counts toward careers but doesn’t award titles until it’s over.</p>');
     }
 
     async function renderOU() {

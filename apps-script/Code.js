@@ -45,6 +45,8 @@ const PLAYOFF_POINTS = { 1: 1, 2: 2, 3: 3, 5: 4 };
 // (picks, game rows and the Week row; the sheet's Total/Points formulas do the rest).
 // Earlier weeks were filled in by hand and are left alone.
 const MIRROR_FROM_WEEK = 15;
+// Picks stay open until 10 minutes after the listed kickoff.
+const LOCK_AFTER_MS = 10 * 60 * 1000;
 
 // ---------------------------------------------------------------------------
 // Web endpoints
@@ -60,7 +62,7 @@ function doGet() {
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    const handlers = { signin: signIn_, week: getWeek_, pick: savePick_, signout: signOut_, ou: getOU_ };
+    const handlers = { signin: signIn_, week: getWeek_, pick: savePick_, signout: signOut_, ou: getOU_, history: getHistory_ };
     const fn = handlers[body.action];
     if (!fn) throw new Error('Unknown action.');
     return json_(Object.assign({ ok: true }, fn(body)));
@@ -184,7 +186,7 @@ function getWeek_(body) {
     if (p.type === 2) s[ok ? 'w' : 'l']++;
     else { s[ok ? 'pw' : 'pl']++; if (ok) s.pp += PLAYOFF_POINTS[p.week] || 1; }
   });
-  // Skipped = finished games with no pick. Streak = run of rights (+) or wrongs (-) up to the latest finished pick.
+  // Missed = finished games with no pick. Streak = run of rights (+) or wrongs (-) up to the latest finished pick.
   finished.sort((x, y) => kick[x.id] - kick[y.id]);
   players.forEach((n) => {
     const s = stats[n];
@@ -227,7 +229,9 @@ function savePick_(body) {
   const type = +body.type, week = +body.week, gameId = String(body.gameId || ''), team = String(body.team || '');
   const game = (loadWeeks_(cur.season, [type + '-' + week])[type + '-' + week] || []).find((g) => g.id === gameId);
   if (!game) throw new Error('That game was not found.');
-  if (Date.now() >= Date.parse(game.t) || game.st !== 'pre') throw new Error('That game has started, so picks are locked.');
+  if (Date.now() >= Date.parse(game.t) + LOCK_AFTER_MS || game.st === 'post') {
+    throw new Error('Picks for that game locked 10 minutes after kickoff.');
+  }
   if (team && team !== game.a.ab && team !== game.h.ab) throw new Error('Pick one of the two teams.');
 
   const lock = LockService.getScriptLock();
@@ -439,6 +443,141 @@ function syncSheet() {
   const keys = WEEKS.map((w) => w.type + '-' + w.week);
   const n = syncSheet_(season, loadWeeks_(season, keys), readPicks_().filter((p) => p.season === season));
   Logger.log('Updated ' + n + ' cells.');
+}
+
+// ---------------------------------------------------------------------------
+// Past seasons (History page)
+//
+// importHistory() reads each old season's sheet and saves one row per player
+// per season in the "App History" tab. It only trusts each week's score row
+// ("Week" / "Week Score:"), not the typed picks, so jokes and typos don't
+// matter. Weeks past the regular season (17 weeks before 2021, 18 after) count
+// as playoffs; if the sheet has "Points" rows, the last one is the playoff
+// score, otherwise it's one point per correct playoff pick.
+
+const HISTORY_TAB = 'App History';
+const HISTORY_SHEETS = {
+  2014: '1oEQMrLpw1c04Fc_YK8i0d8KbRYkkO4uL1y3svurn-II',
+  2015: '1DmyOgzXG-QwE7aPAvbbqtr40EqY2vBmgze07Hi293Fg',
+  2017: '1TM4ssUxrcoepN71_TJOP8LkNfHWqCZzpkXL-1WTfJn8',
+  2018: '1a8jAwKenl3ashojITrt0nFx6ZwFhYYM82Xo5LUSj_pU',
+  2019: '1kEpKIiHVDDZrnDzDGOaoeRUBRWZJRyIEggfBrpmg3rU',
+  2020: '11zEw4eK7cq55LSiZdGDlM1knP6l8IHV-YeLDfIBkADA',
+  2021: '1apDaV3kjghQmUkc7Be9o7UopBjK8D8SpC191XgPlIjc',
+  2022: '1jIJ1Uw8Tgwc_UDqJroGQw9Ca_oztQvMTe_wwHF9LaSA',
+  2023: '1Po2DI4sYCEmnYJgGO2iiJhaymmiSWBqWoNTs1bXwQUk',
+  2024: '1yhwD272DIzQLzMHcolUpqjH-9qy2YFu3Lbxxu5KD8sc',
+  2025: '1blsLK5l03Z1s1tnfcUcMaboYeyjdm63u0xzGE9AivAY',
+};
+const HISTORY_HEAD = ['Season', 'Player', 'Wins', 'Losses', 'Weeks played', 'Best week', 'Best week #',
+  'Playoff points', 'Playoff wins', 'Playoff losses'];
+
+function cap_(n) { n = String(n).trim(); return n.charAt(0).toUpperCase() + n.slice(1); }
+
+/** Parses one season's grid into { player: stats }. Exposed for testing. */
+function parseSeason_(rows, year) {
+  const regWeeks = year >= 2021 ? 18 : 17;
+  const cell = (r, c) => String((rows[r] || [])[c] == null ? '' : rows[r][c]).trim();
+  const labelAt = (r, re) => { for (let c = 0; c < 5; c++) if (re.test(cell(r, c))) return c; return -1; };
+
+  // Player names from the first AWAY/HOME header.
+  let names = [];
+  for (let r = 0; r < rows.length && !names.length; r++) {
+    const row = rows[r] || [];
+    const h = row.findIndex((x) => /^home$/i.test(String(x).trim()));
+    if (h > 0 && /^away$/i.test(String(row[h - 1]).trim())) {
+      for (let c = h + 1; c < row.length; c++) if (String(row[c]).trim()) names.push(String(row[c]).trim().toLowerCase());
+    }
+  }
+  if (!names.length) throw new Error('No AWAY/HOME header found.');
+
+  const stats = {};
+  const get = (n) => (stats[n] = stats[n] || { w: 0, l: 0, weeks: 0, best: -1, bestWeek: 0, pw: 0, pl: 0, pts: null });
+  let start = 0, block = 0, lastPoints = null;
+  for (let r = 0; r < rows.length; r++) {
+    if (labelAt(r, /^points?\b/i) >= 0) lastPoints = r;
+    if (labelAt(r, /^week(\s*score)?\s*:?$/i) < 0) continue;
+    // Header = the row in this block with the most player names.
+    let header = -1, bestHits = 0;
+    for (let h = start; h < r; h++) {
+      const hits = (rows[h] || []).filter((x) => names.indexOf(String(x).trim().toLowerCase()) >= 0).length;
+      if (hits > bestHits) { bestHits = hits; header = h; }
+    }
+    const blockStart = start;
+    start = r + 1;
+    if (header < 0 || bestHits < Math.ceil(names.length / 2)) continue;
+    block++;
+    const cols = {};
+    (rows[header] || []).forEach((x, c) => { if (String(x).trim() && names.indexOf(String(x).trim().toLowerCase()) >= 0) cols[cap_(x)] = c; });
+    const playoff = block > regWeeks;
+    Object.keys(cols).forEach((n) => {
+      const c = cols[n];
+      const score = parseFloat(cell(r, c));
+      if (isNaN(score)) return; // week not scored for this player
+      let picks = 0;
+      for (let g = header + 1; g < r; g++) if (cell(g, c)) picks++;
+      const s = get(n);
+      const lost = Math.max(0, picks - score);
+      if (playoff) { s.pw += score; s.pl += lost; }
+      else {
+        s.w += score; s.l += lost; s.weeks++;
+        if (score > s.best) { s.best = score; s.bestWeek = block; }
+      }
+    });
+    void blockStart;
+  }
+  // Playoff points from the sheet's last Points row, when it has one.
+  if (lastPoints !== null) {
+    const hdr = (() => { for (let h = lastPoints; h >= 0; h--) { const hits = (rows[h] || []).filter((x) => names.indexOf(String(x).trim().toLowerCase()) >= 0).length; if (hits >= Math.ceil(names.length / 2)) return h; } return -1; })();
+    if (hdr >= 0) (rows[hdr] || []).forEach((x, c) => {
+      const n = cap_(x);
+      const v = parseFloat(cell(lastPoints, c));
+      if (stats[n] && !isNaN(v)) stats[n].pts = v;
+    });
+  }
+  Object.keys(stats).forEach((n) => { if (stats[n].pts === null) stats[n].pts = stats[n].pw; });
+  return stats;
+}
+
+/** Run from the editor: rebuilds the "App History" tab from the old seasons' sheets. */
+function importHistory() {
+  const out = [HISTORY_HEAD];
+  const notes = [];
+  Object.keys(HISTORY_SHEETS).forEach((year) => {
+    try {
+      const file = SpreadsheetApp.openById(HISTORY_SHEETS[year]);
+      const sheets = file.getSheets();
+      const sh = sheets.find((x) => /pick/i.test(x.getName())) || sheets[0];
+      const stats = parseSeason_(sh.getDataRange().getDisplayValues(), +year);
+      Object.keys(stats).forEach((n) => {
+        const s = stats[n];
+        out.push([+year, n, s.w, s.l, s.weeks, Math.max(0, s.best), s.bestWeek, s.pts, s.pw, s.pl]);
+      });
+      notes.push(year + ': ' + Object.keys(stats).map((n) => n + ' ' + stats[n].w + '-' + stats[n].l + ' / ' + stats[n].pts + ' pts').join(', '));
+    } catch (err) {
+      notes.push(year + ': FAILED ' + (err && err.message || err));
+    }
+  });
+  const ss = ss_();
+  const sh = ss.getSheetByName(HISTORY_TAB) || ss.insertSheet(HISTORY_TAB);
+  sh.clearContents();
+  sh.getRange(1, 1, out.length, HISTORY_HEAD.length).setValues(out);
+  sh.getRange(1, 1, 1, HISTORY_HEAD.length).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  Logger.log(notes.join('\n'));
+}
+
+function getHistory_(body) {
+  player_(body.token);
+  const sh = ss_().getSheetByName(HISTORY_TAB);
+  if (!sh) return { seasons: [] };
+  const rows = sh.getDataRange().getValues().slice(1).filter((r) => r[0] && r[1]);
+  return {
+    seasons: rows.map((r) => ({
+      season: +r[0], name: String(r[1]), w: +r[2] || 0, l: +r[3] || 0, weeks: +r[4] || 0,
+      best: +r[5] || 0, bestWeek: +r[6] || 0, pts: +r[7] || 0, pw: +r[8] || 0, pl: +r[9] || 0,
+    })),
+  };
 }
 
 // ---------------------------------------------------------------------------
