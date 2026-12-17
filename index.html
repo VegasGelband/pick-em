@@ -213,7 +213,7 @@
     .award .nm { font-size: 19px; font-weight: 900; margin-top: 2px; }
     .award .dt { font-size: 12px; color: var(--muted); font-weight: 600; }
     .champs { display: flex; flex-direction: column; gap: 6px; }
-    .champ { display: grid; grid-template-columns: 56px 1fr 1fr; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+    .champ { display: grid; grid-template-columns: 50px 1fr 1fr 1fr; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
     .champ .yr { font-family: Fraunces, Georgia, serif; font-size: 20px; font-weight: 800; color: var(--gold); }
     .champ small { display: block; color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
     .champ b { font-size: 15px; }
@@ -616,19 +616,21 @@
       const champs = {};
       seasons.forEach((y) => {
         const yr = rows.filter((r) => r.season === y);
-        champs[y] = { reg: leaders(yr, 'w'), po: leaders(yr, 'pts'), live: yr.some((r) => r.live) };
+        champs[y] = { reg: leaders(yr, 'w'), po: leaders(yr, 'pts'), ou: leaders(yr.filter((r) => r.ou != null), 'ou'), live: yr.some((r) => r.live) };
       });
       // Career totals.
       const people = {};
       rows.forEach((r) => {
-        const p = people[r.name] = people[r.name] || { name: r.name, seasons: 0, w: 0, l: 0, pts: 0, pw: 0, pl: 0, reg: 0, po: 0, best: 0, bestAt: '' };
+        const p = people[r.name] = people[r.name] || { name: r.name, seasons: 0, w: 0, l: 0, pts: 0, pw: 0, pl: 0, reg: 0, po: 0, ouT: 0, ouR: 0, ouW: 0, best: 0, bestAt: '' };
         p.seasons++; p.w += r.w; p.l += r.l; p.pts += r.pts; p.pw += r.pw; p.pl += r.pl;
+        if (r.ou != null) { p.ouR += r.ou; p.ouW += r.ouWrong || 0; }
         if (r.best > p.best) { p.best = r.best; p.bestAt = r.season + ', week ' + r.bestWeek; }
       });
       seasons.forEach((y) => {
         if (champs[y].live) return; // no titles for a season still going
         champs[y].reg.forEach((r) => people[r.name].reg++);
         champs[y].po.forEach((r) => people[r.name].po++);
+        champs[y].ou.forEach((r) => people[r.name].ouT++);
       });
       const all = Object.values(people);
       const winPct = (p) => (p.w + p.l ? p.w / (p.w + p.l) : 0);
@@ -636,11 +638,11 @@
       const names = (list) => list.map((p) => esc(p.name)).join(' & ');
       const veterans = all.filter((p) => p.seasons >= 3);
       const awards = [
-        ['👑', 'Most titles', top(all, (p) => p.reg + p.po), (p) => p.reg + ' regular · ' + p.po + ' playoff'],
+        ['👑', 'Most titles', top(all, (p) => p.reg + p.po + p.ouT), (p) => p.reg + ' season · ' + p.po + ' playoff · ' + p.ouT + ' O/U'],
         ['📈', 'Best regular season', top(veterans.length ? veterans : all, winPct), (p) => pct(p.w, p.l) + ' career'],
         ['🏆', 'Best in the playoffs', top(all, (p) => p.pts), (p) => p.pts + ' playoff points'],
         ['💥', 'Best single week', top(all, (p) => p.best), (p) => p.best + ' right · ' + esc(p.bestAt)],
-        ['🎯', 'Most correct picks', top(all, (p) => p.w), (p) => p.w + ' all-time'],
+        ['📊', 'Over/under king', top(all, (p) => p.ouT), (p) => p.ouT + ' O/U titles · ' + pct(p.ouR, p.ouW)],
         ['📅', 'Iron man', top(all, (p) => p.seasons), (p) => p.seasons + ' seasons'],
       ].map(([ic, lb, who, dt]) => '<div class="award"><div class="ic">' + ic + '</div><div class="lb">' + lb + '</div><div class="nm">' + names(who) + '</div><div class="dt">' + (who[0] ? dt(who[0]) : '') + '</div></div>').join('');
 
@@ -648,19 +650,21 @@
         const c = champs[y];
         const who = (list) => list.length ? list.map((r) => esc(r.name)).join(' & ') : '—';
         return '<div class="champ"><div class="yr">' + y + '</div>' +
-          (c.live ? '<div><small>Regular season</small><span class="live">leading: ' + who(c.reg) + '</span></div><div><small>Playoffs</small><span class="live">in progress</span></div>'
-            : '<div><small>Regular season</small><b>🏆 ' + who(c.reg) + '</b></div><div><small>Playoffs</small><b>' + (c.po.length ? '🏈 ' + who(c.po) : '—') + '</b></div>') +
+          (c.live ? '<div><small>Season</small><span class="live">leading: ' + who(c.reg) + '</span></div><div><small>Playoffs</small><span class="live">to come</span></div><div><small>O/U</small><span class="live">to come</span></div>'
+            : '<div><small>Season</small><b>🏆 ' + who(c.reg) + '</b></div><div><small>Playoffs</small><b>' + (c.po.length ? '🏈 ' + who(c.po) : '—') + '</b></div>' +
+              '<div><small>O/U</small><b>' + (c.ou.length ? '📊 ' + who(c.ou) : '—') + '</b></div>') +
           '</div>';
       }).join('');
 
-      const table = all.sort((a, b) => b.reg + b.po - (a.reg + a.po) || winPct(b) - winPct(a)).map((p) =>
-        '<tr class="' + (p.name === d.me ? 'you' : '') + '"><td>' + (p.reg + p.po ? '🏆'.repeat(Math.min(3, p.reg + p.po)) : '') + '</td><td>' + esc(p.name) +
-        '</td><td>' + p.seasons + '</td><td>' + p.w + '–' + p.l + '</td><td>' + pct(p.w, p.l) + '</td><td>' + p.reg + '/' + p.po + '</td></tr>').join('');
+      const titles = (p) => p.reg + p.po + p.ouT;
+      const table = all.sort((a, b) => titles(b) - titles(a) || winPct(b) - winPct(a)).map((p, i) =>
+        '<tr class="' + (p.name === d.me ? 'you' : '') + '"><td>' + (i + 1) + '</td><td>' + esc(p.name) +
+        '</td><td>' + p.seasons + '</td><td>' + pct(p.w, p.l) + '</td><td>' + (p.reg ? '🏆' + p.reg + ' ' : '') + (p.po ? '🏈' + p.po + ' ' : '') + (p.ouT ? '📊' + p.ouT : '') + '</td></tr>').join('');
 
       patch($('view'), '<div class="page-title">📜 History</div><div class="awards">' + awards + '</div>' +
         '<div class="h-title">Champions</div><div class="champs">' + champHtml + '</div>' +
-        '<div class="h-title">All-time</div><table class="alltime"><thead><tr><th></th><th>Player</th><th>Yrs</th><th>Record</th><th>Win %</th><th>Titles</th></tr></thead><tbody>' + table + '</tbody></table>' +
-        '<p class="note">Records come from each week’s score in the old sheets. Titles are regular season / playoffs. Weeks after the regular season count as playoffs, scored the way each year’s sheet did it. ' + d.season + ' counts toward careers but doesn’t award titles until it’s over.</p>');
+        '<div class="h-title">All-time</div><table class="alltime"><thead><tr><th></th><th>Player</th><th>Yrs</th><th>Win %</th><th>Titles</th></tr></thead><tbody>' + table + '</tbody></table>' +
+        '<p class="note">Records come from each week’s score in the old sheets. Titles: 🏆 regular season, 🏈 playoffs, 📊 over/unders. Weeks after the regular season count as playoffs, scored the way each year’s sheet did it. ' + d.season + ' counts toward careers but doesn’t award titles until it’s over.</p>');
     }
 
     async function renderOU() {

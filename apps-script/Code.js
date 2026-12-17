@@ -470,7 +470,51 @@ const HISTORY_SHEETS = {
   2025: '1blsLK5l03Z1s1tnfcUcMaboYeyjdm63u0xzGE9AivAY',
 };
 const HISTORY_HEAD = ['Season', 'Player', 'Wins', 'Losses', 'Weeks played', 'Best week', 'Best week #',
-  'Playoff points', 'Playoff wins', 'Playoff losses'];
+  'Playoff points', 'Playoff wins', 'Playoff losses', 'O/U right', 'O/U wrong'];
+
+/**
+ * Scores a season's win-total over/unders: { player: { right, wrong } }.
+ * Each team's result comes from a "Final" column (O/U/push) or, failing
+ * that, an "Actual" wins column compared to the line. Picks are read by
+ * their first letter, so "O", "Over", "U" and "Under" all work.
+ */
+function parseOU_(rows, names) {
+  const lower = names.map((n) => n.toLowerCase());
+  let head = -1;
+  for (let r = 0; r < Math.min(rows.length, 10) && head < 0; r++) {
+    if ((rows[r] || []).filter((x) => lower.indexOf(String(x).trim().toLowerCase()) >= 0).length >= 2) head = r;
+  }
+  if (head < 0) return null;
+  const h = rows[head].map((x) => String(x).trim());
+  const lineCol = h.findIndex((x) => /^o\/?u$/i.test(x));
+  const finalCol = h.findIndex((x) => /final/i.test(x));
+  const actualCol = h.findIndex((x) => /actual/i.test(x));
+  if (lineCol < 0 || (finalCol < 0 && actualCol < 0)) return null;
+  const cols = {};
+  h.forEach((x, c) => { if (c > lineCol && (finalCol < 0 || c < finalCol) && lower.indexOf(x.toLowerCase()) >= 0) cols[cap_(x)] = c; });
+  const out = {};
+  Object.keys(cols).forEach((n) => (out[n] = { right: 0, wrong: 0 }));
+  for (let r = head + 1; r < rows.length; r++) {
+    const row = rows[r] || [];
+    const line = parseFloat(row[lineCol]);
+    if (!String(row[0] || '').trim() || isNaN(line)) continue;
+    let result = '';
+    const f = String(finalCol >= 0 ? row[finalCol] : '').trim().toUpperCase();
+    if (f === 'O' || f === 'OVER') result = 'O';
+    else if (f === 'U' || f === 'UNDER') result = 'U';
+    else if (finalCol < 0 || !f) {
+      const actual = parseFloat(actualCol >= 0 ? row[actualCol] : '');
+      if (!isNaN(actual) && actual !== line) result = actual > line ? 'O' : 'U';
+    }
+    if (!result) continue;
+    Object.keys(cols).forEach((n) => {
+      const pick = String(row[cols[n]] || '').trim().toUpperCase().charAt(0);
+      if (pick !== 'O' && pick !== 'U') return;
+      out[n][pick === result ? 'right' : 'wrong']++;
+    });
+  }
+  return out;
+}
 
 // Same person, different name in old sheets.
 const NAME_ALIASES = { gary: 'Gaby' };
@@ -555,10 +599,15 @@ function importHistory() {
       const sheets = file.getSheets();
       const sh = sheets.find((x) => /pick/i.test(x.getName())) || sheets[0];
       const stats = parseSeason_(sh.getDataRange().getDisplayValues(), +year);
-      Object.keys(stats).forEach((n) => {
-        const s = stats[n];
-        out.push([+year, n, s.w, s.l, s.weeks, Math.max(0, s.best), s.bestWeek, s.pts, s.pw, s.pl]);
+      const ouTab = sheets.find((x) => /o\/u|over/i.test(x.getName()));
+      const ou = ouTab ? parseOU_(ouTab.getDataRange().getDisplayValues(), Object.keys(stats).concat(['Gary'])) : null;
+      const people = Object.keys(stats).concat(Object.keys(ou || {}).filter((n) => !stats[n]));
+      people.forEach((n) => {
+        const s = stats[n] || { w: 0, l: 0, weeks: 0, best: 0, bestWeek: 0, pts: 0, pw: 0, pl: 0 };
+        const o = (ou || {})[n];
+        out.push([+year, n, s.w, s.l, s.weeks, Math.max(0, s.best), s.bestWeek, s.pts, s.pw, s.pl, o ? o.right : '', o ? o.wrong : '']);
       });
+      if (ou) notes.push(year + ' O/U: ' + Object.keys(ou).map((n) => n + ' ' + ou[n].right + '-' + ou[n].wrong).join(', '));
       notes.push(year + ': ' + Object.keys(stats).map((n) => n + ' ' + stats[n].w + '-' + stats[n].l + ' / ' + stats[n].pts + ' pts').join(', '));
     } catch (err) {
       notes.push(year + ': FAILED ' + (err && err.message || err));
@@ -582,6 +631,7 @@ function getHistory_(body) {
     seasons: rows.map((r) => ({
       season: +r[0], name: String(r[1]), w: +r[2] || 0, l: +r[3] || 0, weeks: +r[4] || 0,
       best: +r[5] || 0, bestWeek: +r[6] || 0, pts: +r[7] || 0, pw: +r[8] || 0, pl: +r[9] || 0,
+      ou: r[10] === '' || r[10] == null ? null : +r[10], ouWrong: +r[11] || 0,
     })),
   };
 }
