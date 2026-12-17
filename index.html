@@ -237,6 +237,30 @@
     const pct = (w, l) => (w + l ? (100 * w / (w + l)).toFixed(2) + '%' : '—');
     const ord = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
 
+    // Update the page in place: only nodes that changed are touched, so logos
+    // don't reload and nothing jumps when data refreshes.
+    function morph(a, b) {
+      if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) { a.replaceWith(b); return; }
+      if (a.nodeType === 3) { if (a.data !== b.data) a.data = b.data; return; }
+      if (a.nodeType !== 1) return;
+      for (const at of [...a.attributes]) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+      for (const at of [...b.attributes]) if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+      if (a.tagName === 'SELECT') { a.innerHTML = b.innerHTML; a.value = b.value; return; }
+      morphKids(a, b);
+    }
+    function morphKids(a, b) {
+      const o = [...a.childNodes], n = [...b.childNodes];
+      for (let i = 0; i < n.length; i++) {
+        if (i < o.length) morph(o[i], n[i]); else a.appendChild(n[i]);
+      }
+      for (let i = n.length; i < o.length; i++) o[i].remove();
+    }
+    function patch(el, html) {
+      const t = document.createElement('div');
+      t.innerHTML = html;
+      morphKids(el, t);
+    }
+
     const state = {
       token: localStorage.getItem('pe:token') || '', data: null, view: 'picks', type: 0, week: 0,
       open: new Set(), saving: {}, ou: null, credential: '',
@@ -321,7 +345,7 @@
 
     function goWeek(type, week) {
       state.type = type; state.week = week; state.open.clear();
-      $('view').innerHTML = '<div class="status">Loading…</div>';
+      patch($('view'), '<div class="status">Loading…</div>');
       load();
     }
 
@@ -336,15 +360,29 @@
       const rank = d.standings.filter((s) => s.w > mine.w).length + 1;
       const medal = ['', '🥇', '🥈', '🥉'][rank] || '';
       const lead = d.standings[0] && d.standings[0].w - mine.w;
-      $('me').innerHTML =
+      patch($('me'),
         '<div><b>' + mine.w + '–' + mine.l + '</b><small>Record</small></div>' +
         '<div><b>' + pct(mine.w, mine.l) + '</b><small>Win %</small></div>' +
         '<div><b>' + medal + ord(rank) + '</b><small>Place</small></div>' +
         '<div class="extra">' + streakText(mine.streak) +
         '<span>' + (rank === 1 ? '👑 You’re in the lead' : '🎯 ' + lead + ' behind the leader') + '</span>' +
-        (mine.sk ? '<span>⏭️ ' + mine.sk + ' skipped</span>' : '') + '</div>';
+        (mine.sk ? '<span>⏭️ ' + mine.sk + ' skipped</span>' : '') + '</div>');
 
-      document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === state.view)));
+      // One click handler for everything inside the view, so in-place updates keep working.
+    $('view').addEventListener('click', (e) => {
+      const team = e.target.closest('.team');
+      if (team) return tapTeam(team.dataset.g, team.dataset.t);
+      const crowd = e.target.closest('.crowd');
+      if (crowd) {
+        const id = crowd.dataset.g;
+        state.open.has(id) ? state.open.delete(id) : state.open.add(id);
+        return renderPicks();
+      }
+      if (e.target.closest('#ou-open')) { state.view = 'ou'; render(); window.scrollTo(0, 0); return; }
+      if (e.target.closest('#ou-back')) { state.view = 'standings'; render(); }
+    });
+
+    document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === state.view)));
       $('weeknav').hidden = state.view === 'ou';
 
       const i = d.weeks.findIndex((w) => w.type === d.type && w.week === d.week);
@@ -382,7 +420,7 @@
 
     function renderPicks() {
       const d = state.data;
-      if (!d.games.length) { $('view').innerHTML = '<div class="status">No games found for this week yet.</div>'; return; }
+      if (!d.games.length) { patch($('view'), '<div class="status">No games found for this week yet.</div>'); return; }
       let html = '', lastDay = '';
       d.games.forEach((g) => {
         const t = new Date(g.t);
@@ -390,13 +428,7 @@
         if (day !== lastDay) { html += '<div class="day">' + esc(day) + '</div>'; lastDay = day; }
         html += gameHtml(g);
       });
-      $('view').innerHTML = html;
-      $('view').querySelectorAll('.team').forEach((b) => (b.onclick = () => tapTeam(b.dataset.g, b.dataset.t)));
-      $('view').querySelectorAll('.crowd').forEach((b) => (b.onclick = () => {
-        const id = b.dataset.g;
-        state.open.has(id) ? state.open.delete(id) : state.open.add(id);
-        renderPicks();
-      }));
+      patch($('view'), html);
     }
 
     function gameHtml(g) {
@@ -412,7 +444,6 @@
         const cls = ['team'];
         if (my === s.ab) { cls.push('mine'); if (g.w && g.w !== 'TIE') cls.push(g.w === s.ab ? 'right' : 'wrong'); }
         if (g.w && g.w !== s.ab && g.w !== 'TIE') cls.push('lost');
-        if (state.saving[g.id]) cls.push('saving');
         if (state.popped === g.id + s.ab) cls.push('pop');
         const tc = s.color && s.color !== '#000000' && s.color !== '#ffffff' ? s.color : '#1f7a45';
         return '<button class="' + cls.join(' ') + '" style="--tc:' + esc(tc) + '" data-g="' + esc(g.id) + '" data-t="' + esc(s.ab) + '"' + (locked ? ' disabled' : '') +
@@ -510,17 +541,15 @@
           '<div class="ps">' + wl + ': ' + thisWk + (s.wsk ? ' · ' + s.wsk + ' skipped' : '') + '</div></div>' +
           '<div class="pw"><b>' + s.w + '</b><small>Wins</small></div></div>';
       }).join('');
-      $('view').innerHTML = '<div class="board">' + rows + '</div>' +
+      patch($('view'), '<div class="board">' + rows + '</div>' +
         '<p class="note">Ranked by wins. A skipped game isn’t a loss, but it’s a win you didn’t get. Win % only counts games you picked, and ties count neither way.</p>' +
-        '<button class="linkbtn oulink" id="ou-open">Season win-total over/unders →</button>';
-      $('ou-open').onclick = () => { state.view = 'ou'; render(); };
+        '<button class="linkbtn oulink" id="ou-open">Season win-total over/unders →</button>');
     }
 
     async function renderOU() {
       const d = state.data;
       if (!state.ou) {
-        $('view').innerHTML = '<button class="linkbtn" id="ou-back">← Back</button><div class="status">Loading over/unders…</div>';
-        $('ou-back').onclick = () => { state.view = 'standings'; render(); };
+        patch($('view'), '<button class="linkbtn" id="ou-back">← Back</button><div class="status">Loading over/unders…</div>');
         try { state.ou = await api('ou'); } catch (err) { $('view').querySelector('.status').textContent = err.message; return; }
         if (state.view !== 'ou') return;
       }
@@ -539,10 +568,9 @@
           (t.outcome ? '<span class="tag ' + esc(t.outcome) + '">' + label[t.outcome] + '</span>' : '<span class="tag">Line ' + t.line + '</span>') + '</div>' +
           '<div class="ou-row"><span class="ln">' + rec + ' · line ' + t.line + sub + '</span></div><div class="ou-picks">' + picks + '</div></div>';
       }).join('');
-      $('view').innerHTML = '<button class="linkbtn" id="ou-back" style="margin-top:14px">← Back to standings</button>' +
+      patch($('view'), '<button class="linkbtn" id="ou-back" style="margin-top:14px">← Back to standings</button>' +
         '<table><thead><tr><th></th><th>Over/under</th><th>Right–Wrong</th></tr></thead><tbody>' + board + '</tbody></table>' +
-        '<p class="note">From the “Win-Loss O/U” tab. A pick counts once the team clinches the over or under.</p>' + teams;
-      $('ou-back').onclick = () => { state.view = 'standings'; render(); };
+        '<p class="note">From the “Win-Loss O/U” tab. A pick counts once the team clinches the over or under.</p>' + teams);
     }
 
     document.querySelectorAll('.seg button').forEach((b) => (b.onclick = () => { state.view = b.dataset.view; render(); }));
