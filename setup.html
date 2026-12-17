@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Pick 'Em setup helper</title>
+  <style>
+    html, body, button { touch-action: manipulation; }
+    body { margin: 0; padding: 24px 18px 60px; font: 17px/1.5 -apple-system, Inter, system-ui, sans-serif; color: #fff;
+      background: linear-gradient(180deg, #12a150, #075c2c) no-repeat; min-height: 100vh; }
+    main { max-width: 560px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 26px; }
+    p { margin: 0 0 18px; color: rgba(255,255,255,.85); }
+    button { display: block; width: 100%; padding: 18px; margin: 0 0 12px; border: 0; border-radius: 14px; background: #fff; color: #0b5a2b;
+      font: 800 18px -apple-system, Inter, sans-serif; box-shadow: 0 4px 0 rgba(0,0,0,.18); cursor: pointer; }
+    button.done { background: #ffd23f; color: #3a2a00; }
+    small { display: block; color: rgba(255,255,255,.75); margin: -6px 0 18px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>🏈 Setup helper</h1>
+    <p>Tap a button to copy that file, then paste it into the Apps Script editor.</p>
+    <button data-src="apps-script/Code.js">Copy Code.gs</button>
+    <small>Replaces everything in the editor's Code.gs file.</small>
+    <button data-src="apps-script/appsscript.json">Copy appsscript.json</button>
+    <small>Replaces everything in appsscript.json (Project Settings → Show "appsscript.json" manifest file in editor).</small>
+  </main>
+  <script>
+    const texts = {};
+    document.querySelectorAll('button').forEach((b) => {
+      fetch(b.dataset.src + '?v=' + Date.now()).then((r) => r.text()).then((t) => (texts[b.dataset.src] = t));
+      b.onclick = async () => {
+        const t = texts[b.dataset.src];
+        if (!t) { b.textContent = 'Still loading… tap again'; return; }
+        const label = b.textContent;
+        try { await navigator.clipboard.writeText(t); }
+        catch (e) { // older Safari fallback
+          const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta);
+          ta.select(); document.execCommand('copy'); ta.remove();
+        }
+        b.classList.add('done'); b.textContent = 'Copied ✓';
+        setTimeout(() => { b.classList.remove('done'); b.textContent = label.replace(/^Still.*/, 'Copy again'); }, 2500);
+      };
+    });
+  </script>
+</body>
+</html>
