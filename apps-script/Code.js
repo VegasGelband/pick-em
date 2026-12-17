@@ -487,11 +487,15 @@ function parseOU_(rows, names) {
   if (head < 0) return null;
   const h = rows[head].map((x) => String(x).trim());
   const lineCol = h.findIndex((x) => /^o\/?u$/i.test(x));
-  const finalCol = h.findIndex((x) => /final/i.test(x));
-  const actualCol = h.findIndex((x) => /actual/i.test(x));
+  // Result column: "Final O/U" (O/U letters) if present; otherwise a numeric
+  // "Final Wins"/"Actual" column compared to the line.
+  const finalCol = h.findIndex((x) => /final/i.test(x) && /o\/?u/i.test(x));
+  const actualCol = h.findIndex((x, c) => c !== lineCol && (/actual/i.test(x) || (/final/i.test(x) && /win/i.test(x))));
   if (lineCol < 0 || (finalCol < 0 && actualCol < 0)) return null;
+  // Each player's pick column is the first column after the line with their
+  // name (later repeats are 1/0 scoring columns).
   const cols = {};
-  h.forEach((x, c) => { if (c > lineCol && (finalCol < 0 || c < finalCol) && lower.indexOf(x.toLowerCase()) >= 0) cols[cap_(x)] = c; });
+  h.forEach((x, c) => { const n = cap_(x); if (c > lineCol && lower.indexOf(x.toLowerCase()) >= 0 && !(n in cols)) cols[n] = c; });
   const out = {};
   Object.keys(cols).forEach((n) => (out[n] = { right: 0, wrong: 0 }));
   for (let r = head + 1; r < rows.length; r++) {
@@ -502,7 +506,7 @@ function parseOU_(rows, names) {
     const f = String(finalCol >= 0 ? row[finalCol] : '').trim().toUpperCase();
     if (f === 'O' || f === 'OVER') result = 'O';
     else if (f === 'U' || f === 'UNDER') result = 'U';
-    else if (finalCol < 0 || !f) {
+    else if (!f || finalCol < 0) {
       const actual = parseFloat(actualCol >= 0 ? row[actualCol] : '');
       if (!isNaN(actual) && actual !== line) result = actual > line ? 'O' : 'U';
     }
