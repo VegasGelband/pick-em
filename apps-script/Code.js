@@ -1,0 +1,491 @@
+/**
+ * Pick 'Em — backend for the GitHub Pages site (index.html).
+ *
+ * - Players sign in with Google. The site sends the Google ID token once; we
+ *   check it with Google, match the email to the "App Players" tab, and hand
+ *   back our own long-lived session token so sign-in persists on the phone.
+ * - Games, kickoff times, scores and winners come from ESPN's public NFL
+ *   scoreboard feed, so nobody has to type in the schedule or results.
+ * - Picks are saved one row per player per game in the "App Picks" tab.
+ * - The first time it runs, it imports the season so far from the original
+ *   "Pick 'Em" tab (see importFromSheet).
+ *
+ * Every call is a POST with a text/plain JSON body: { action, token, ... }.
+ */
+
+const SPREADSHEET_ID = '1APn-hZ2M7ijcGXQPtYXLoVRMMJq1OQ5wO0cjhkl-Tw8';
+// OAuth "Web application" client ID from Google Cloud Console (same value as in index.html).
+const GOOGLE_CLIENT_ID = 'PASTE_CLIENT_ID.apps.googleusercontent.com';
+
+const PLAYERS_TAB = 'App Players';
+const PICKS_TAB = 'App Picks';
+const LEGACY_TAB = "Pick 'Em";
+const OU_TAB = 'Win-Loss O/U';
+const DEFAULT_PLAYERS = ['Ben', 'Gaby', 'Pesh', 'Will', 'Vegas', 'James'];
+const TZ = 'America/New_York';
+const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
+
+// Weeks the site lets you move between. seasontype 2 = regular season, 3 = playoffs.
+const WEEKS = [];
+for (let w = 1; w <= 18; w++) WEEKS.push({ type: 2, week: w, label: 'Week ' + w });
+[[1, 'Wild Card'], [2, 'Divisional'], [3, 'Conference'], [5, 'Super Bowl']]
+  .forEach(([w, l]) => WEEKS.push({ type: 3, week: w, label: l }));
+
+// ---------------------------------------------------------------------------
+// Web endpoints
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet() {
+  return json_({ ok: true, app: "Pick 'Em API" });
+}
+
+function doPost(e) {
+  try {
+    const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    const handlers = { signin: signIn_, week: getWeek_, pick: savePick_, signout: signOut_, ou: getOU_ };
+    const fn = handlers[body.action];
+    if (!fn) throw new Error('Unknown action.');
+    return json_(Object.assign({ ok: true }, fn(body)));
+  } catch (err) {
+    const msg = String(err && err.message || err).replace(/^Exception:\s*/, '');
+    return json_({ ok: false, error: msg, signedOut: /^Please sign in/.test(msg) });
+  }
+}
+
+function ss_() { return SpreadsheetApp.openById(SPREADSHEET_ID); }
+
+// ---------------------------------------------------------------------------
+// Sign-in
+
+function signIn_(body) {
+  const cred = String(body.credential || '');
+  if (!cred) throw new Error('Missing Google sign-in.');
+  const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(cred), { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) throw new Error('Google sign-in could not be checked. Please try again.');
+  const info = JSON.parse(res.getContentText());
+  if (info.aud !== GOOGLE_CLIENT_ID) throw new Error('This sign-in is for a different app.');
+  if (String(info.email_verified) !== 'true') throw new Error('Your Google email is not verified.');
+  const email = String(info.email).toLowerCase();
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const players = getPlayers_();
+    let me = players.find((p) => p.email === email);
+    if (!me) {
+      // Not linked yet: link to the chosen name if nobody has claimed it.
+      const want = String(body.claim || '').trim();
+      const open = players.filter((p) => !p.email);
+      const target = open.find((p) => p.name === want);
+      if (!target) return { needsClaim: true, email, open: open.map((p) => p.name) };
+      ss_().getSheetByName(PLAYERS_TAB).getRange(target.row, 2).setValue(email);
+      me = Object.assign(target, { email });
+    }
+    const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+    PropertiesService.getScriptProperties().setProperty('sess_' + token, JSON.stringify({ email, at: Date.now() }));
+    return { token, name: me.name };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function signOut_(body) {
+  if (body.token) PropertiesService.getScriptProperties().deleteProperty('sess_' + body.token);
+  return {};
+}
+
+/** Returns the signed-in player, or throws "Please sign in". */
+function player_(token) {
+  const raw = token && PropertiesService.getScriptProperties().getProperty('sess_' + token);
+  if (!raw) throw new Error('Please sign in again.');
+  const email = JSON.parse(raw).email;
+  const me = getPlayers_().find((p) => p.email === email);
+  if (!me) throw new Error('Please sign in again (your email is no longer in the player list).');
+  return me;
+}
+
+function getPlayers_() {
+  const sh = ensureSetup_().getSheetByName(PLAYERS_TAB);
+  const rows = sh.getDataRange().getValues();
+  const out = [];
+  for (let r = 1; r < rows.length; r++) {
+    const name = String(rows[r][0] || '').trim();
+    if (name) out.push({ name, email: String(rows[r][1] || '').trim().toLowerCase(), row: r + 1 });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Week view: games + everyone's picks + standings
+
+function getWeek_(body) {
+  const me = player_(body.token);
+  const players = getPlayers_().map((p) => p.name);
+  const cur = currentWeek_();
+  const season = cur.season;
+  let type = +body.type || cur.type, week = +body.week || cur.week;
+  if (!WEEKS.some((w) => w.type === type && w.week === week)) { type = cur.type; week = cur.week; }
+
+  const picks = readPicks_().filter((p) => p.season === season);
+  // Results for every week anyone picked in, plus the one being viewed.
+  const keys = {};
+  picks.forEach((p) => (keys[p.type + '-' + p.week] = true));
+  keys[type + '-' + week] = true;
+  const games = loadWeeks_(season, Object.keys(keys));
+
+  const winner = {};
+  Object.keys(games).forEach((k) => games[k].forEach((g) => (winner[g.id] = g.w)));
+  const stats = {};
+  players.forEach((n) => (stats[n] = { name: n, w: 0, l: 0, t: 0, ww: 0, wl: 0, made: 0 }));
+  const viewKey = type + '-' + week;
+  picks.forEach((p) => {
+    const s = stats[p.player];
+    if (!s) return;
+    const inView = p.type + '-' + p.week === viewKey;
+    if (inView) s.made++;
+    const w = winner[p.gameId];
+    if (!w) return;
+    if (w === 'TIE') { s.t++; return; }
+    const ok = w === p.team;
+    s[ok ? 'w' : 'l']++;
+    if (inView) s[ok ? 'ww' : 'wl']++;
+  });
+  const standings = players.map((n) => stats[n]).sort((a, b) => b.w - a.w || a.l - b.l || a.name.localeCompare(b.name));
+
+  const weekGames = games[viewKey] || [];
+  const ids = {};
+  weekGames.forEach((g) => (ids[g.id] = true));
+  const weekPicks = {}; // gameId -> { player: team }
+  picks.forEach((p) => {
+    if (!ids[p.gameId]) return;
+    (weekPicks[p.gameId] = weekPicks[p.gameId] || {})[p.player] = p.team;
+  });
+
+  return {
+    me: me.name, players, season, type, week, now: Date.now(),
+    current: { type: cur.type, week: cur.week },
+    weeks: WEEKS, games: weekGames, picks: weekPicks, standings,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Saving a pick (team '' clears it)
+
+function savePick_(body) {
+  const me = player_(body.token);
+  const cur = currentWeek_();
+  const type = +body.type, week = +body.week, gameId = String(body.gameId || ''), team = String(body.team || '');
+  const game = (loadWeeks_(cur.season, [type + '-' + week])[type + '-' + week] || []).find((g) => g.id === gameId);
+  if (!game) throw new Error('That game was not found.');
+  if (Date.now() >= Date.parse(game.t) || game.st !== 'pre') throw new Error('That game has started, so picks are locked.');
+  if (team && team !== game.a.ab && team !== game.h.ab) throw new Error('Pick one of the two teams.');
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = ss_().getSheetByName(PICKS_TAB);
+    const rows = sh.getDataRange().getValues();
+    let row = -1;
+    for (let r = rows.length - 1; r >= 1; r--) {
+      if (String(rows[r][3]) === gameId && rows[r][4] === me.name && +rows[r][0] === cur.season) { row = r + 1; break; }
+    }
+    const stamp = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss');
+    if (!team) { if (row > 0) sh.deleteRow(row); }
+    else if (row > 0) sh.getRange(row, 6, 1, 3).setValues([[team, stamp, 'app']]);
+    else sh.appendRow([cur.season, type, week, gameId, me.name, team, stamp, 'app']);
+  } finally {
+    lock.releaseLock();
+  }
+  return { gameId, team };
+}
+
+function readPicks_() {
+  const rows = ensureSetup_().getSheetByName(PICKS_TAB).getDataRange().getValues();
+  const out = [];
+  for (let r = 1; r < rows.length; r++) {
+    const x = rows[r];
+    if (!x[3] || !x[5]) continue;
+    out.push({ season: +x[0], type: +x[1], week: +x[2], gameId: String(x[3]), player: String(x[4]), team: String(x[5]) });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// ESPN schedule & scores
+
+/** { season, type, week } of the week ESPN calls current (cached 10 min). */
+function currentWeek_() {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('curWeek');
+  if (hit) return JSON.parse(hit);
+  const data = JSON.parse(UrlFetchApp.fetch(ESPN).getContentText());
+  let type = +(data.season && data.season.type) || 2, week = +(data.week && data.week.number) || 1;
+  const season = +(data.season && data.season.year) || new Date().getFullYear();
+  if (type === 1) { type = 2; week = 1; }      // preseason → show week 1
+  if (type === 4) { type = 3; week = 5; }      // offseason → Super Bowl
+  if (type === 3 && week === 4) week = 5;      // Pro Bowl week → Super Bowl
+  const out = { season, type, week };
+  cache.put('curWeek', JSON.stringify(out), 600);
+  return out;
+}
+
+/**
+ * Loads several weeks at once. keys are "type-week". Finished weeks are kept
+ * forever in Script Properties; live weeks are cached for 60 seconds.
+ */
+function loadWeeks_(season, keys) {
+  const props = PropertiesService.getScriptProperties();
+  const cache = CacheService.getScriptCache();
+  const out = {}, need = [];
+  keys.forEach((k) => {
+    const id = 'wk_' + season + '_' + k;
+    const hit = props.getProperty(id) || cache.get(id);
+    if (hit) out[k] = JSON.parse(hit); else need.push(k);
+  });
+  if (!need.length) return out;
+  const reqs = need.map((k) => {
+    const [type, week] = k.split('-');
+    return { url: ESPN + '?dates=' + season + '&seasontype=' + type + '&week=' + week, muteHttpExceptions: true };
+  });
+  UrlFetchApp.fetchAll(reqs).forEach((res, i) => {
+    const k = need[i];
+    if (res.getResponseCode() !== 200) { out[k] = []; return; }
+    const games = parseGames_(JSON.parse(res.getContentText()));
+    out[k] = games;
+    const id = 'wk_' + season + '_' + k;
+    const json = JSON.stringify(games);
+    const done = games.length && games.every((g) => g.st === 'post');
+    if (done) props.setProperty(id, json);
+    else cache.put(id, json, 60);
+  });
+  return out;
+}
+
+function parseGames_(data) {
+  const games = (data.events || []).map((ev) => {
+    const c = (ev.competitions || [])[0] || {};
+    const side = (ha) => {
+      const x = (c.competitors || []).find((t) => t.homeAway === ha) || {};
+      const t = x.team || {};
+      const rec = ((x.records || []).find((r) => r.type === 'total') || (x.records || [])[0] || {}).summary || '';
+      return {
+        ab: t.abbreviation || '', name: t.shortDisplayName || t.name || '', loc: t.location || '',
+        color: t.color ? '#' + t.color : '', logo: t.logo || '', score: x.score == null ? '' : String(x.score),
+        rec, win: !!x.winner,
+      };
+    };
+    const a = side('away'), h = side('home');
+    const st = ((ev.status || {}).type || {});
+    const state = st.state || 'pre'; // pre | in | post
+    let w = '';
+    if (state === 'post' && st.completed) w = a.win ? a.ab : h.win ? h.ab : 'TIE';
+    if (/postponed|canceled|cancelled/i.test(st.name || '')) w = '';
+    return {
+      id: String(ev.id), t: ev.date, st: state, detail: st.shortDetail || '', w,
+      tv: (((c.broadcasts || [])[0] || {}).names || []).join('/'), a, h,
+    };
+  });
+  games.sort((x, y) => Date.parse(x.t) - Date.parse(y.t) || x.id.localeCompare(y.id));
+  return games;
+}
+
+// ---------------------------------------------------------------------------
+// Season win-total over/unders (read-only, from the "Win-Loss O/U" tab)
+
+function getOU_(body) {
+  player_(body.token);
+  const sh = ss_().getSheetByName(OU_TAB);
+  if (!sh) throw new Error('No "' + OU_TAB + '" tab.');
+  const rows = sh.getDataRange().getDisplayValues();
+  const head = rows[0] || [];
+  const finalCol = head.findIndex((h) => /final/i.test(h));
+  const players = [];
+  for (let c = 2; c < (finalCol < 0 ? head.length : finalCol); c++) {
+    if (String(head[c]).trim()) players.push({ c, name: String(head[c]).trim() });
+  }
+
+  // Team records so far, from every regular-season week's results.
+  const season = currentWeek_().season;
+  const weeks = loadWeeks_(season, WEEKS.filter((w) => w.type === 2).map((w) => '2-' + w.week));
+  const rec = {};
+  Object.keys(weeks).forEach((k) => weeks[k].forEach((g) => {
+    [g.a.ab, g.h.ab].forEach((ab) => (rec[ab] = rec[ab] || { w: 0, l: 0, t: 0, left: 0 }));
+    if (g.st !== 'post') { rec[g.a.ab].left++; rec[g.h.ab].left++; return; }
+    if (g.w === 'TIE') { rec[g.a.ab].t++; rec[g.h.ab].t++; return; }
+    if (!g.w) return;
+    const lose = g.w === g.a.ab ? g.h.ab : g.a.ab;
+    rec[g.w].w++; rec[lose].l++;
+  }));
+
+  const score = {};
+  players.forEach((p) => (score[p.name] = { name: p.name, right: 0, wrong: 0 }));
+  const teams = [];
+  for (let r = 1; r < rows.length; r++) {
+    const name = String(rows[r][0] || '').trim();
+    const line = parseFloat(rows[r][1]);
+    if (!name || isNaN(line)) continue;
+    const words = norm_(name).split(' ');
+    const ab = teamAbbr_(words[words.length - 1]) || teamAbbr_(name);
+    const t = rec[ab] || { w: 0, l: 0, t: 0, left: 0 };
+    const wins = t.w + t.t / 2;
+    let outcome = '';
+    if (wins > line) outcome = 'O';
+    else if (wins + t.left < line) outcome = 'U';
+    else if (!t.left && wins === line) outcome = 'push';
+    const played = t.w + t.l + t.t;
+    const pace = played ? Math.round((wins / played) * 17 * 10) / 10 : null;
+    const picks = {};
+    players.forEach((p) => {
+      const v = String(rows[r][p.c] || '').trim().toUpperCase();
+      if (v !== 'O' && v !== 'U') return;
+      picks[p.name] = v;
+      if (outcome === 'O' || outcome === 'U') score[p.name][v === outcome ? 'right' : 'wrong']++;
+    });
+    teams.push({ ab, name, line, w: t.w, l: t.l, t: t.t, left: t.left, pace, outcome, picks });
+  }
+  const standings = players.map((p) => score[p.name]).sort((a, b) => b.right - a.right || a.wrong - b.wrong);
+  return { players: players.map((p) => p.name), teams, standings };
+}
+
+// ---------------------------------------------------------------------------
+// First-run setup + importing the season so far from the original tab
+
+function ensureSetup_() {
+  const ss = ss_();
+  if (ss.getSheetByName(PLAYERS_TAB) && ss.getSheetByName(PICKS_TAB)) return ss;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    if (!ss.getSheetByName(PLAYERS_TAB)) {
+      const sh = ss.insertSheet(PLAYERS_TAB);
+      sh.getRange(1, 1, 1, 2).setValues([['Name', 'Google email']]).setFontWeight('bold');
+      sh.getRange(2, 1, DEFAULT_PLAYERS.length, 1).setValues(DEFAULT_PLAYERS.map((n) => [n]));
+      sh.setFrozenRows(1);
+    }
+    if (!ss.getSheetByName(PICKS_TAB)) {
+      const sh = ss.insertSheet(PICKS_TAB);
+      sh.getRange(1, 1, 1, 8).setValues([['Season', 'Season type', 'Week', 'Game ID', 'Player', 'Pick', 'Updated', 'Source']]).setFontWeight('bold');
+      sh.setFrozenRows(1);
+      SpreadsheetApp.flush();
+      try { importFromSheet(); } catch (err) { console.error('Import failed: ' + (err && err.message || err)); }
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  return ss;
+}
+
+// Team names, nicknames and typos seen in the sheet → ESPN abbreviations.
+const TEAM_ALIASES = {
+  ARI: ['cardinals', 'cards', 'arizona'], ATL: ['falcons', 'atlanta'], BAL: ['ravens', 'baltimore'],
+  BUF: ['bills', 'buffalo'], CAR: ['panthers', 'carolina'], CHI: ['bears', 'chicago', 'da bears'],
+  CIN: ['bengals', 'cincy', 'cincinnati'], CLE: ['browns', 'cleveland'], DAL: ['cowboys', 'dallas', 'boys'],
+  DEN: ['broncos', 'denver'], DET: ['lions', 'detroit'], GB: ['packers', 'gb', 'green bay', 'pack'],
+  HOU: ['texans', 'houston'], IND: ['colts', 'indy', 'indianapolis'], JAX: ['jaguars', 'jags', 'jax', 'jacksonville'],
+  KC: ['chiefs', 'kc', 'kansas city'], LV: ['raiders', 'vegas', 'las vegas'], LAC: ['chargers', 'bolts'],
+  LAR: ['rams'], MIA: ['dolphins', 'fins', 'miami'], MIN: ['vikings', 'vikes', 'minnesota'],
+  NE: ['patriots', 'pats', 'new england'], NO: ['saints', 'new orleans'], NYG: ['giants', 'g-men'],
+  NYJ: ['jets'], PHI: ['eagles', 'philly', 'birds'], PIT: ['steelers', 'pittsburgh'],
+  SF: ['49ers', 'niners', 'sf', 'san francisco'], SEA: ['seahawks', 'hawks', 'seattle'],
+  TB: ['buccaneers', 'bucs', 'tampa', 'tampa bay'], TEN: ['titans', 'tennessee'],
+  WSH: ['commanders', 'commies', 'washington', 'was'],
+};
+
+function norm_(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9 -]/g, '').replace(/\s+/g, ' ').trim(); }
+
+function lev_(a, b) {
+  const d = [];
+  for (let i = 0; i <= a.length; i++) d[i] = [i];
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  }
+  return d[a.length][b.length];
+}
+
+/** Abbreviation for a team name; with `only`, picks the closer of those teams (handles typos). */
+function teamAbbr_(text, only) {
+  const s = norm_(text);
+  if (!s) return '';
+  const pool = only || Object.keys(TEAM_ALIASES);
+  let best = '', bestD = 99;
+  pool.forEach((ab) => (TEAM_ALIASES[ab] || []).forEach((al) => {
+    const d = s === al ? 0 : lev_(s, al);
+    if (d < bestD) { bestD = d; best = ab; }
+  }));
+  return bestD <= 2 ? best : '';
+}
+
+/**
+ * Copies picks from the original "Pick 'Em" tab into "App Picks". Each
+ * AWAY/HOME block is one week, in order. Each pick is matched to one of the
+ * two teams in its row (so "Hawks", "Commies" and small typos work); anything
+ * that isn't a team ("oops", jokes) is skipped and logged. Safe to run again:
+ * it never adds a pick that's already there.
+ */
+function importFromSheet() {
+  const ss = ss_();
+  const src = ss.getSheetByName(LEGACY_TAB);
+  if (!src) throw new Error('No "' + LEGACY_TAB + '" tab.');
+  const rows = src.getDataRange().getDisplayValues();
+  const season = currentWeek_().season;
+
+  // Find the week blocks.
+  const blocks = [];
+  rows.forEach((r, i) => {
+    if (norm_(r[0]) === 'away' && norm_(r[1]) === 'home') blocks.push({ header: i, week: blocks.length + 1 });
+  });
+  const keys = blocks.filter((b) => b.week <= 18).map((b) => '2-' + b.week);
+  const games = loadWeeks_(season, keys);
+
+  const sh = ss.getSheetByName(PICKS_TAB);
+  const have = {};
+  readPicks_().forEach((p) => (have[p.gameId + '|' + p.player] = true));
+  const out = [], skipped = [];
+  const stamp = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss');
+
+  blocks.forEach((b) => {
+    if (b.week > 18) return;
+    const head = rows[b.header];
+    const players = [];
+    for (let c = 3; c < head.length; c++) if (String(head[c]).trim()) players.push({ c, name: String(head[c]).trim() });
+    const wk = games['2-' + b.week] || [];
+    for (let r = b.header + 1; r < rows.length; r++) {
+      const row = rows[r];
+      if (norm_(row[0]) === 'away' || /^week/i.test(String(row[0]).trim()) || /^(week|total)$/i.test(String(row[2]).trim())) break;
+      const a = teamAbbr_(row[0]), h = teamAbbr_(row[1]);
+      if (!a || !h) continue;
+      const g = wk.find((x) => (x.a.ab === a && x.h.ab === h) || (x.a.ab === h && x.h.ab === a));
+      if (!g) { skipped.push('Week ' + b.week + ': no ESPN game for ' + row[0] + ' @ ' + row[1]); continue; }
+      players.forEach((p) => {
+        const txt = String(row[p.c] || '').trim();
+        if (!txt) return;
+        const team = teamAbbr_(txt, [g.a.ab, g.h.ab]);
+        if (!team) { skipped.push('Week ' + b.week + ' ' + p.name + ': "' + txt + '"'); return; }
+        if (have[g.id + '|' + p.name]) return;
+        have[g.id + '|' + p.name] = true;
+        out.push([season, 2, b.week, g.id, p.name, team, stamp, 'sheet']);
+      });
+    }
+  });
+  if (out.length) sh.getRange(sh.getLastRow() + 1, 1, out.length, 8).setValues(out);
+  console.log('Imported ' + out.length + ' picks. Skipped ' + skipped.length + ':\n' + skipped.join('\n'));
+  return { imported: out.length, skipped };
+}
+
+/** Run once from the editor to grant permissions and create the tabs. */
+function authorize() {
+  ensureSetup_();
+  Logger.log('Current week: ' + JSON.stringify(currentWeek_()));
+  Logger.log('Players: ' + getPlayers_().map((p) => p.name + (p.email ? ' (' + p.email + ')' : '')).join(', '));
+}
+
+/** Clears cached ESPN data (finished weeks too). Run from the editor if a score looks stale. */
+function clearCache() {
+  const props = PropertiesService.getScriptProperties();
+  Object.keys(props.getProperties()).forEach((k) => { if (/^wk_/.test(k)) props.deleteProperty(k); });
+  CacheService.getScriptCache().remove('curWeek');
+}

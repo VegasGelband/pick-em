@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pick 'Em</title>
+  <meta name="description" content="Our weekly NFL pick 'em. Just for fun.">
+  <meta name="theme-color" content="#0b1510">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Pick 'Em">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root {
+      --bg: #0b1510; --panel: #13221a; --card: #1a2d23; --card2: #213a2d; --ink: #eef6f0; --muted: #9db5a7;
+      --accent: #f2b632; --accent-ink: #1d1400; --good: #3ccf7a; --bad: #ef5b5b; --line: rgba(255,255,255,.09);
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    /* No double-tap zoom anywhere: taps on buttons register immediately. */
+    html, body, button, a, select { touch-action: manipulation; }
+    [hidden] { display: none !important; }
+    html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0; min-height: 100vh; font-family: Inter, system-ui, sans-serif; color: var(--ink);
+      background: radial-gradient(1200px 500px at 50% -200px, #1d3a2a 0%, var(--bg) 60%) no-repeat, var(--bg);
+    }
+    button { font: inherit; color: inherit; }
+    .wrap {
+      max-width: 640px; margin: 0 auto;
+      padding: calc(18px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(60px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+    }
+    h1 { font-family: Fraunces, Georgia, serif; font-weight: 800; font-size: 32px; margin: 0; letter-spacing: -.01em; }
+    h1 span { color: var(--accent); }
+    .top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .who { color: var(--muted); font-size: 14px; text-align: right; }
+    .linkbtn { background: none; border: 0; padding: 4px 0; color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font-size: 13px; }
+
+    /* Sign in */
+    .signin { text-align: center; padding: 70px 10px; }
+    .signin p { color: var(--muted); line-height: 1.5; margin: 12px 0 28px; }
+    #gbtn { display: flex; justify-content: center; min-height: 44px; }
+    .claim { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+    .claim button { padding: 16px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); font-weight: 600; font-size: 17px; cursor: pointer; }
+    .err { color: var(--bad); margin-top: 16px; font-size: 14px; }
+
+    /* My record */
+    .me {
+      margin: 16px 0 14px; padding: 14px 16px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line);
+      display: grid; grid-template-columns: repeat(3, 1fr); text-align: center;
+    }
+    .me div + div { border-left: 1px solid var(--line); }
+    .me b { display: block; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .me small { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+
+    /* Tabs + week nav */
+    .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px; gap: 4px; }
+    .seg button { border: 0; background: none; padding: 10px; border-radius: 9px; font-weight: 600; font-size: 15px; cursor: pointer; color: var(--muted); }
+    .seg button[aria-selected="true"] { background: var(--card2); color: var(--ink); }
+    .weeknav { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 4px; gap: 8px; }
+    .weeknav .arrow { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); font-size: 20px; cursor: pointer; flex: none; }
+    .weeknav .arrow:disabled { opacity: .3; }
+    .wk { position: relative; text-align: center; flex: 1; }
+    .wk strong { font-family: Fraunces, Georgia, serif; font-size: 24px; }
+    .wk .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .wk select { position: absolute; inset: 0; opacity: 0; width: 100%; font-size: 16px; cursor: pointer; }
+    .nowpill { display: inline-block; font-size: 11px; font-weight: 700; color: var(--accent-ink); background: var(--accent); border-radius: 999px; padding: 2px 7px; vertical-align: 4px; margin-left: 6px; }
+
+    /* Games */
+    .day { margin: 22px 0 8px; font-size: 13px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .08em; }
+    .game { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; margin-bottom: 10px; }
+    .ghead { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); padding: 0 4px 8px; }
+    .ghead .live { color: var(--bad); font-weight: 700; }
+    .teams { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: 6px; }
+    .at { align-self: center; color: var(--muted); font-size: 13px; }
+    .team {
+      position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px 10px;
+      border-radius: 12px; background: var(--card); border: 2px solid transparent; cursor: pointer; min-height: 112px;
+      transition: transform .08s ease, background .15s, border-color .15s; user-select: none; -webkit-user-select: none;
+    }
+    .team:active:not(:disabled) { transform: scale(.97); }
+    .team:disabled { cursor: default; }
+    .team img { width: 44px; height: 44px; object-fit: contain; }
+    .team .nm { font-weight: 700; font-size: 16px; line-height: 1.1; text-align: center; }
+    .team .rc { font-size: 12px; color: var(--muted); }
+    .team .sc { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .team.mine { border-color: var(--accent); background: #3a3418; }
+    .team.mine::after { content: '✓'; position: absolute; top: 6px; right: 8px; font-weight: 800; color: var(--accent); }
+    .team.mine.right { border-color: var(--good); background: #173d27; }
+    .team.mine.right::after { content: '✓'; color: var(--good); }
+    .team.mine.wrong { border-color: var(--bad); background: #3d1a1a; }
+    .team.mine.wrong::after { content: '✗'; color: var(--bad); }
+    .team.lost { opacity: .55; }
+    .team .lock { position: absolute; top: 6px; left: 8px; font-size: 11px; opacity: .6; }
+    .team.saving { opacity: .7; }
+
+    .crowd { margin-top: 8px; width: 100%; border: 0; background: none; padding: 4px; cursor: pointer; text-align: left; }
+    .bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--card); }
+    .bar i { display: block; height: 100%; }
+    .clabel { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .clabel b { color: var(--ink); }
+    .whos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; padding: 10px; background: var(--card); border-radius: 10px; font-size: 14px; }
+    .whos h5 { margin: 0 0 4px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    .whos ul { list-style: none; margin: 0; padding: 0; line-height: 1.6; }
+    .whos .none { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+    .whos .me-name { color: var(--accent); font-weight: 600; }
+
+    /* Standings */
+    table { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: var(--radius); overflow: hidden; margin-top: 16px; font-variant-numeric: tabular-nums; }
+    th, td { padding: 12px 10px; text-align: right; border-bottom: 1px solid var(--line); font-size: 15px; }
+    th { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+    th:nth-child(2), td:nth-child(2) { text-align: left; }
+    td:first-child, th:first-child { text-align: center; width: 36px; color: var(--muted); }
+    tr:last-child td { border-bottom: 0; }
+    tr.you td { background: rgba(242,182,50,.08); }
+    tr.you td:nth-child(2) { color: var(--accent); font-weight: 700; }
+    .note { color: var(--muted); font-size: 13px; line-height: 1.5; margin-top: 12px; }
+    .oulink { display: block; margin: 28px auto 0; }
+
+    /* Over/unders */
+    .ou-team { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+    .ou-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .ou-row .tn { font-weight: 700; }
+    .ou-row .ln { color: var(--muted); font-size: 13px; }
+    .ou-picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .ou-picks span { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: var(--card); }
+    .ou-picks span.r { background: #173d27; color: var(--good); }
+    .ou-picks span.w { background: #3d1a1a; color: var(--bad); }
+    .tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--card2); color: var(--muted); }
+    .tag.O { background: #173d27; color: var(--good); }
+    .tag.U { background: #3d1a1a; color: var(--bad); }
+
+    .status { text-align: center; color: var(--muted); padding: 50px 10px; }
+    .toast {
+      position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+      background: #2a1414; border: 1px solid var(--bad); color: var(--ink); padding: 12px 16px; border-radius: 12px; font-size: 14px;
+      max-width: calc(100% - 32px); z-index: 10; box-shadow: 0 8px 30px rgba(0,0,0,.4);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <h1>Pick <span>’Em</span></h1>
+      <div class="who" id="who" hidden><span id="who-name"></span><br><button class="linkbtn" id="signout">Sign out</button></div>
+    </div>
+
+    <section id="signin" class="signin" hidden>
+      <p>Our weekly NFL picks. Sign in with Google to make yours and see how everyone’s doing.</p>
+      <div id="gbtn"></div>
+      <div id="claim" hidden>
+        <p style="margin:26px 0 0">Which player are you? (You only do this once.)</p>
+        <div class="claim" id="claim-names"></div>
+      </div>
+      <div class="err" id="signin-err"></div>
+    </section>
+
+    <section id="app" hidden>
+      <div class="me" id="me"></div>
+      <div class="seg" role="tablist">
+        <button role="tab" data-view="picks" aria-selected="true">Picks</button>
+        <button role="tab" data-view="standings" aria-selected="false">Standings</button>
+      </div>
+      <div class="weeknav" id="weeknav">
+        <button class="arrow" id="prev" aria-label="Previous week">‹</button>
+        <div class="wk"><strong id="wk-label"></strong><div class="sub" id="wk-sub"></div><select id="wk-select" aria-label="Choose week"></select></div>
+        <button class="arrow" id="next" aria-label="Next week">›</button>
+      </div>
+      <div id="view"></div>
+    </section>
+    <div class="status" id="status">Loading…</div>
+  </div>
+  <div class="toast" id="toast" hidden></div>
+
+  <script>
+    // ---- Settings: fill these in after deploying (see README) ----
+    const API = 'PASTE_APPS_SCRIPT_EXEC_URL';
+    const GOOGLE_CLIENT_ID = 'PASTE_CLIENT_ID.apps.googleusercontent.com';
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const pct = (w, l) => (w + l ? (100 * w / (w + l)).toFixed(2) + '%' : '—');
+    const ord = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
+
+    const state = {
+      token: localStorage.getItem('pe:token') || '', data: null, view: 'picks', type: 0, week: 0,
+      open: new Set(), saving: {}, ou: null, credential: '',
+    };
+
+    async function api(action, payload) {
+      const res = await fetch(API, {
+        method: 'POST', redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // no CORS preflight
+        body: JSON.stringify(Object.assign({ action, token: state.token }, payload || {})),
+      });
+      const out = await res.json();
+      if (!out.ok) {
+        if (out.signedOut) signOut(true);
+        throw new Error(out.error || 'Something went wrong.');
+      }
+      return out;
+    }
+
+    let toastTimer;
+    function toast(msg) {
+      $('toast').textContent = msg; $('toast').hidden = false;
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => ($('toast').hidden = true), 3500);
+    }
+
+    // ---------------- Sign in ----------------
+    function showSignIn() {
+      $('app').hidden = true; $('who').hidden = true; $('status').hidden = true; $('signin').hidden = false;
+      const go = () => {
+        if (!window.google || !google.accounts) return setTimeout(go, 150);
+        google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onGoogle, ux_mode: 'popup' });
+        google.accounts.id.renderButton($('gbtn'), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with' });
+      };
+      go();
+    }
+
+    async function onGoogle(resp, claim) {
+      $('signin-err').textContent = '';
+      if (resp) state.credential = resp.credential;
+      try {
+        const out = await api('signin', { credential: state.credential, claim: claim || '' });
+        if (out.needsClaim) {
+          if (!out.open.length) throw new Error(out.email + ' isn’t on the player list. Ask Vegas to add it in the “App Players” tab.');
+          $('gbtn').hidden = true; $('claim').hidden = false;
+          $('claim-names').innerHTML = out.open.map((n) => '<button data-n="' + esc(n) + '">' + esc(n) + '</button>').join('');
+          $('claim-names').querySelectorAll('button').forEach((b) => (b.onclick = () => onGoogle(null, b.dataset.n)));
+          return;
+        }
+        state.token = out.token;
+        localStorage.setItem('pe:token', out.token);
+        $('signin').hidden = true; $('claim').hidden = true; $('gbtn').hidden = false;
+        load();
+      } catch (err) { $('signin-err').textContent = err.message; }
+    }
+
+    function signOut(expired) {
+      if (!expired && state.token) api('signout').catch(() => {});
+      state.token = ''; state.data = null;
+      localStorage.removeItem('pe:token'); localStorage.removeItem('pe:data');
+      if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
+      showSignIn();
+    }
+    $('signout').onclick = () => signOut(false);
+
+    // ---------------- Data ----------------
+    async function load(quiet) {
+      if (!state.token) return showSignIn();
+      if (!quiet && !state.data) {
+        try { const c = JSON.parse(localStorage.getItem('pe:data') || 'null'); if (c) { state.data = c; render(); } } catch (e) {}
+      }
+      try {
+        const out = await api('week', state.type ? { type: state.type, week: state.week } : {});
+        state.data = out; state.type = out.type; state.week = out.week;
+        if (out.type === out.current.type && out.week === out.current.week) localStorage.setItem('pe:data', JSON.stringify(out));
+        render();
+      } catch (err) {
+        if (!state.token) return;
+        if (!state.data) { $('status').hidden = false; $('status').textContent = 'Couldn’t load: ' + err.message; }
+        else if (!quiet) toast(err.message);
+      }
+    }
+
+    function goWeek(type, week) {
+      state.type = type; state.week = week; state.open.clear();
+      $('view').innerHTML = '<div class="status">Loading…</div>';
+      load();
+    }
+
+    // ---------------- Render ----------------
+    function render() {
+      const d = state.data;
+      if (!d) return;
+      $('status').hidden = true; $('signin').hidden = true; $('app').hidden = false; $('who').hidden = false;
+      $('who-name').textContent = d.me;
+
+      const mine = d.standings.find((s) => s.name === d.me) || { w: 0, l: 0 };
+      const rank = d.standings.filter((s) => s.w > mine.w).length + 1;
+      $('me').innerHTML =
+        '<div><b>' + mine.w + '–' + mine.l + '</b><small>Record</small></div>' +
+        '<div><b>' + pct(mine.w, mine.l) + '</b><small>Correct</small></div>' +
+        '<div><b>' + ord(rank) + '</b><small>Place</small></div>';
+
+      document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === state.view)));
+      $('weeknav').hidden = state.view === 'ou';
+
+      const i = d.weeks.findIndex((w) => w.type === d.type && w.week === d.week);
+      const w = d.weeks[i] || { label: 'Week ' + d.week };
+      const isNow = d.type === d.current.type && d.week === d.current.week;
+      $('wk-label').innerHTML = esc(w.label) + (isNow ? '<span class="nowpill">NOW</span>' : '');
+      $('prev').disabled = i <= 0; $('next').disabled = i < 0 || i >= d.weeks.length - 1;
+      $('prev').onclick = () => goWeek(d.weeks[i - 1].type, d.weeks[i - 1].week);
+      $('next').onclick = () => goWeek(d.weeks[i + 1].type, d.weeks[i + 1].week);
+      $('wk-select').innerHTML = d.weeks.map((x, j) => '<option value="' + j + '"' + (j === i ? ' selected' : '') + '>' + esc(x.label) +
+        (x.type === d.current.type && x.week === d.current.week ? ' (now)' : '') + '</option>').join('');
+      $('wk-select').onchange = (e) => { const x = d.weeks[+e.target.value]; goWeek(x.type, x.week); };
+
+      const made = d.games.filter((g) => (d.picks[g.id] || {})[d.me]).length;
+      $('wk-sub').textContent = d.games.length ? 'You’ve picked ' + made + ' of ' + d.games.length : '';
+
+      if (state.view === 'picks') renderPicks();
+      else if (state.view === 'standings') renderStandings();
+      else renderOU();
+    }
+
+    const started = (g) => g.st !== 'pre' || Date.now() >= Date.parse(g.t);
+
+    function renderPicks() {
+      const d = state.data;
+      if (!d.games.length) { $('view').innerHTML = '<div class="status">No games found for this week yet.</div>'; return; }
+      let html = '', lastDay = '';
+      d.games.forEach((g) => {
+        const t = new Date(g.t);
+        const day = t.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+        if (day !== lastDay) { html += '<div class="day">' + esc(day) + '</div>'; lastDay = day; }
+        html += gameHtml(g);
+      });
+      $('view').innerHTML = html;
+      $('view').querySelectorAll('.team').forEach((b) => (b.onclick = () => tapTeam(b.dataset.g, b.dataset.t)));
+      $('view').querySelectorAll('.crowd').forEach((b) => (b.onclick = () => {
+        const id = b.dataset.g;
+        state.open.has(id) ? state.open.delete(id) : state.open.add(id);
+        renderPicks();
+      }));
+    }
+
+    function gameHtml(g) {
+      const d = state.data;
+      const picks = d.picks[g.id] || {};
+      const my = picks[d.me] || '';
+      const locked = started(g);
+      const time = new Date(g.t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+      const left = g.st === 'pre' ? time + (g.tv ? ' · ' + esc(g.tv) : '') : g.st === 'in' ? '<span class="live">● ' + esc(g.detail) + '</span>' : esc(g.detail || 'Final');
+      const right = locked ? '🔒 Locked' : '';
+
+      const teamBtn = (s) => {
+        const cls = ['team'];
+        if (my === s.ab) { cls.push('mine'); if (g.w && g.w !== 'TIE') cls.push(g.w === s.ab ? 'right' : 'wrong'); }
+        if (g.w && g.w !== s.ab && g.w !== 'TIE') cls.push('lost');
+        if (state.saving[g.id]) cls.push('saving');
+        return '<button class="' + cls.join(' ') + '" data-g="' + esc(g.id) + '" data-t="' + esc(s.ab) + '"' + (locked ? ' disabled' : '') +
+          ' aria-pressed="' + (my === s.ab) + '">' +
+          (s.logo ? '<img src="' + esc(s.logo) + '" alt="" loading="lazy">' : '') +
+          '<span class="nm">' + esc(s.name) + '</span>' +
+          (g.st !== 'pre' ? '<span class="sc">' + esc(s.score) + '</span>' : '<span class="rc">' + esc(s.rec) + '</span>') +
+          '</button>';
+      };
+
+      const names = Object.keys(picks);
+      const na = names.filter((n) => picks[n] === g.a.ab), nh = names.filter((n) => picks[n] === g.h.ab);
+      const total = na.length + nh.length;
+      const col = (s, fb) => s.color && s.color !== '#000000' ? s.color : fb;
+      let crowd = '';
+      if (total) {
+        crowd = '<button class="crowd" data-g="' + esc(g.id) + '" aria-expanded="' + state.open.has(g.id) + '">' +
+          '<div class="bar"><i style="width:' + (100 * na.length / total) + '%;background:' + esc(col(g.a, '#7aa2f7')) + '"></i>' +
+          '<i style="width:' + (100 * nh.length / total) + '%;background:' + esc(col(g.h, '#f7768e')) + '"></i></div>' +
+          '<div class="clabel"><span><b>' + na.length + '</b> picked ' + esc(g.a.name) + '</span><span>' + (state.open.has(g.id) ? 'Hide ▴' : 'Who? ▾') +
+          '</span><span><b>' + nh.length + '</b> picked ' + esc(g.h.name) + '</span></div></button>';
+        if (state.open.has(g.id)) {
+          const li = (arr) => arr.length ? arr.map((n) => '<li' + (n === d.me ? ' class="me-name"' : '') + '>' + esc(n) + '</li>').join('') : '<li style="color:var(--muted)">Nobody</li>';
+          const none = d.players.filter((n) => !picks[n]);
+          crowd += '<div class="whos"><div><h5>' + esc(g.a.name) + '</h5><ul>' + li(na) + '</ul></div><div><h5>' + esc(g.h.name) + '</h5><ul>' + li(nh) + '</ul></div>' +
+            (none.length ? '<div class="none">No pick yet: ' + none.map(esc).join(', ') + '</div>' : '') + '</div>';
+        }
+      } else {
+        crowd = '<div class="clabel" style="justify-content:center;padding:4px">Nobody has picked this one yet</div>';
+      }
+
+      return '<div class="game"><div class="ghead"><span>' + left + '</span><span>' + right + '</span></div>' +
+        '<div class="teams">' + teamBtn(g.a) + '<span class="at">@</span>' + teamBtn(g.h) + '</div>' + crowd + '</div>';
+    }
+
+    // Tap a team to pick it; tap it again to clear. Saved right away, undone if the save fails.
+    const queue = {};
+    function tapTeam(gameId, team) {
+      const d = state.data;
+      const g = d.games.find((x) => x.id === gameId);
+      if (!g || started(g)) return;
+      const picks = d.picks[gameId] = d.picks[gameId] || {};
+      const before = picks[d.me] || '';
+      const next = before === team ? '' : team;
+      if (next) picks[d.me] = next; else delete picks[d.me];
+      state.saving[gameId] = (state.saving[gameId] || 0) + 1;
+      render();
+      const payload = { type: d.type, week: d.week, gameId, team: next };
+      queue[gameId] = (queue[gameId] || Promise.resolve()).then(() => api('pick', payload)).then(() => {
+        state.saving[gameId]--; render();
+      }).catch((err) => {
+        state.saving[gameId]--;
+        if (state.data === d) { if (before) picks[d.me] = before; else delete picks[d.me]; render(); }
+        toast(err.message);
+      });
+    }
+
+    function renderStandings() {
+      const d = state.data;
+      const wk = d.weeks.find((w) => w.type === d.type && w.week === d.week) || {};
+      const rows = d.standings.map((s, i) => {
+        const place = i && d.standings[i - 1].w === s.w ? '' : i + 1;
+        const thisWk = s.ww + s.wl ? s.ww + '–' + s.wl : s.made ? s.made + ' in' : '–';
+        return '<tr class="' + (s.name === d.me ? 'you' : '') + '"><td>' + place + '</td><td>' + esc(s.name) + '</td><td>' + s.w + '–' + s.l +
+          '</td><td>' + pct(s.w, s.l) + '</td><td>' + thisWk + '</td></tr>';
+      }).join('');
+      $('view').innerHTML = '<table><thead><tr><th>#</th><th>Player</th><th>Season</th><th>Correct</th><th>' + esc(wk.label || 'Week') + '</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        '<p class="note">Season record counts every finished game you picked. Ties don’t count either way, and a game you skip doesn’t count against you. “' +
+        esc(wk.label || 'Week') + '” shows that week’s record, or how many picks are in before games finish.</p>' +
+        '<button class="linkbtn oulink" id="ou-open">Season win-total over/unders →</button>';
+      $('ou-open').onclick = () => { state.view = 'ou'; render(); };
+    }
+
+    async function renderOU() {
+      const d = state.data;
+      if (!state.ou) {
+        $('view').innerHTML = '<button class="linkbtn" id="ou-back">← Back</button><div class="status">Loading over/unders…</div>';
+        $('ou-back').onclick = () => { state.view = 'standings'; render(); };
+        try { state.ou = await api('ou'); } catch (err) { $('view').querySelector('.status').textContent = err.message; return; }
+        if (state.view !== 'ou') return;
+      }
+      const o = state.ou;
+      const board = o.standings.map((s) => '<tr class="' + (s.name === d.me ? 'you' : '') + '"><td></td><td>' + esc(s.name) + '</td><td>' + s.right + '–' + s.wrong + '</td></tr>').join('');
+      const label = { O: 'Over ✓', U: 'Under ✓', push: 'Push' };
+      const teams = o.teams.map((t) => {
+        const rec = t.w + '–' + t.l + (t.t ? '–' + t.t : '');
+        const sub = t.outcome ? '' : t.pace != null ? ' · on pace for ' + t.pace : '';
+        const picks = o.players.filter((n) => t.picks[n]).map((n) => {
+          const v = t.picks[n];
+          const cls = t.outcome === 'O' || t.outcome === 'U' ? (v === t.outcome ? 'r' : 'w') : '';
+          return '<span class="' + cls + '">' + esc(n) + ' ' + v + '</span>';
+        }).join('');
+        return '<div class="ou-team"><div class="ou-row"><span class="tn">' + esc(t.name) + '</span>' +
+          (t.outcome ? '<span class="tag ' + esc(t.outcome) + '">' + label[t.outcome] + '</span>' : '<span class="tag">Line ' + t.line + '</span>') + '</div>' +
+          '<div class="ou-row"><span class="ln">' + rec + ' · line ' + t.line + sub + '</span></div><div class="ou-picks">' + picks + '</div></div>';
+      }).join('');
+      $('view').innerHTML = '<button class="linkbtn" id="ou-back" style="margin-top:14px">← Back to standings</button>' +
+        '<table><thead><tr><th></th><th>Over/under</th><th>Right–Wrong</th></tr></thead><tbody>' + board + '</tbody></table>' +
+        '<p class="note">From the “Win-Loss O/U” tab. A pick counts once the team clinches the over or under.</p>' + teams;
+      $('ou-back').onclick = () => { state.view = 'standings'; render(); };
+    }
+
+    document.querySelectorAll('.seg button').forEach((b) => (b.onclick = () => { state.view = b.dataset.view; render(); }));
+
+    // Keep scores and pick counts fresh while the page is open.
+    setInterval(() => { if (!document.hidden && state.data && !Object.values(state.saving).some(Boolean)) load(true); }, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && state.data) load(true); });
+
+    if (state.token) load(); else showSignIn();
+  </script>
+</body>
+</html>
