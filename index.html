@@ -131,7 +131,6 @@
     .team.mine.wrong { filter: saturate(.5); box-shadow: 0 0 0 3px var(--bad); }
     .team.mine.wrong::after { content: '✗'; background: var(--bad); color: #fff; }
     .team.lost:not(.mine) { opacity: .55; }
-    .team.saving { opacity: .8; }
     .burst { position: fixed; pointer-events: none; font-size: 22px; z-index: 20; animation: fly .9s ease-out forwards; }
     @keyframes fly { to { transform: translate(var(--dx), var(--dy)) rotate(var(--r)); opacity: 0; } }
 
@@ -487,6 +486,7 @@
       if (!g || started(g)) return;
       const picks = d.picks[gameId] = d.picks[gameId] || {};
       const before = picks[d.me] || '';
+      const wasAllIn = d.games.every((x) => (d.picks[x.id] || {})[d.me]);
       const next = before === team ? '' : team;
       if (next) picks[d.me] = next; else delete picks[d.me];
       state.saving[gameId] = (state.saving[gameId] || 0) + 1;
@@ -495,7 +495,7 @@
       state.popped = '';
       if (next) {
         celebrate(document.querySelector('.team[data-g="' + gameId + '"][data-t="' + next + '"]'));
-        if (d.games.every((x) => (d.picks[x.id] || {})[d.me])) toast('All picks are in! 🏈🎉', true);
+        if (!wasAllIn && d.games.every((x) => (d.picks[x.id] || {})[d.me])) toast('All picks are in! 🏈🎉', true);
       }
       const payload = { type: d.type, week: d.week, gameId, team: next };
       queue[gameId] = (queue[gameId] || Promise.resolve()).then(() => api('pick', payload)).then(() => {
