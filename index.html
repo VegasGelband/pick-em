@@ -252,7 +252,7 @@
       <span class="big">🏈</span>
       <p>Our weekly NFL picks. Sign in to make yours and see how everyone’s doing.</p>
       <div id="gbtn"></div>
-      <div id="email-area">
+      <div id="email-area" hidden><!-- email-code sign-in: backend needs the new Code.gs + send_mail scope; unhide once deployed -->
         <button class="linkbtn or-email" id="em-toggle">No Google account? Sign in with an email code</button>
         <div class="em" id="em" hidden>
           <input id="em-addr" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
@@ -385,7 +385,7 @@
     function finishSignIn(token) {
       state.token = token;
       localStorage.setItem('pe:token', token);
-      $('signin').hidden = true; $('claim').hidden = true; $('gbtn').hidden = false; $('email-area').hidden = false;
+      $('signin').hidden = true; $('claim').hidden = true; $('gbtn').hidden = false;
       load();
     }
     $('em-toggle').onclick = () => { $('em').hidden = false; $('em-toggle').hidden = true; $('em-addr').focus(); };
