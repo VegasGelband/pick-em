@@ -29,7 +29,10 @@ const LEGACY_TAB = "Pick 'Em";
 const OU_TAB = 'Win-Loss O/U';
 const DEFAULT_PLAYERS = ['Ben', 'Gaby', 'Pesh', 'Will', 'Vegas', 'James'];
 const TZ = 'America/New_York';
-const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
+// ESPN's public scoreboard. site.api.espn.com refuses Apps Script, so use the site.web host
+// and keep the other as a fallback.
+const ESPN = 'https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
+const ESPN_ALT = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
 
 // Weeks the site lets you move between. seasontype 2 = regular season, 3 = playoffs.
 const WEEKS = [];
@@ -249,7 +252,9 @@ function currentWeek_() {
   const cache = CacheService.getScriptCache();
   const hit = cache.get('curWeek');
   if (hit) return JSON.parse(hit);
-  const data = JSON.parse(UrlFetchApp.fetch(ESPN).getContentText());
+  let res = UrlFetchApp.fetch(ESPN, { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) res = UrlFetchApp.fetch(ESPN_ALT);
+  const data = JSON.parse(res.getContentText());
   let type = +(data.season && data.season.type) || 2, week = +(data.week && data.week.number) || 1;
   const season = +(data.season && data.season.year) || new Date().getFullYear();
   if (type === 1) { type = 2; week = 1; }      // preseason → show week 1
@@ -280,6 +285,7 @@ function loadWeeks_(season, keys) {
   });
   UrlFetchApp.fetchAll(reqs).forEach((res, i) => {
     const k = need[i];
+    if (res.getResponseCode() !== 200) res = UrlFetchApp.fetch(reqs[i].url.replace(ESPN, ESPN_ALT), { muteHttpExceptions: true });
     if (res.getResponseCode() !== 200) { out[k] = []; return; }
     const games = parseGames_(JSON.parse(res.getContentText()));
     out[k] = games;
@@ -507,6 +513,7 @@ function importFromSheet() {
 /** Run once from the editor to grant permissions and create the tabs. */
 function authorize() {
   ensureSetup_();
+  if (!readPicks_().length) importFromSheet(); // first run, or an earlier import failed
   Logger.log('Current week: ' + JSON.stringify(currentWeek_()));
   Logger.log('Players: ' + getPlayers_().map((p) => p.name + (p.email ? ' (' + p.email + ')' : '')).join(', '));
 }
