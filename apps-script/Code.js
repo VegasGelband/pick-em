@@ -472,7 +472,12 @@ const HISTORY_SHEETS = {
 const HISTORY_HEAD = ['Season', 'Player', 'Wins', 'Losses', 'Weeks played', 'Best week', 'Best week #',
   'Playoff points', 'Playoff wins', 'Playoff losses'];
 
-function cap_(n) { n = String(n).trim(); return n.charAt(0).toUpperCase() + n.slice(1); }
+// Same person, different name in old sheets.
+const NAME_ALIASES = { gary: 'Gaby' };
+function cap_(n) {
+  n = String(n).trim();
+  return NAME_ALIASES[n.toLowerCase()] || n.charAt(0).toUpperCase() + n.slice(1);
+}
 
 /** Parses one season's grid into { player: stats }. Exposed for testing. */
 function parseSeason_(rows, year) {
