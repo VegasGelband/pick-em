@@ -103,8 +103,22 @@
     /* My record: one calm line. */
     .me {
       margin: 14px 0 12px; padding: 12px 16px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line);
-      display: flex; align-items: center; gap: 14px;
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
     }
+    /* Live "this week" strip inside the record card. */
+    .mw { flex-basis: 100%; margin-top: 2px; padding-top: 10px; border-top: 1px solid var(--line); }
+    .mw-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .mw-t { font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+    .mw-x { font-size: 13px; font-weight: 700; color: var(--muted); }
+    .mw-x b { color: var(--gold); font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .mw-dots { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 18px)); gap: 4px; margin: 8px 0 7px; }
+    .mw-dots i { width: 100%; aspect-ratio: 1; border-radius: 50%; display: block; background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.35); }
+    .mw-dots i.w { background: var(--good); box-shadow: none; }
+    .mw-dots i.l { background: var(--bad); box-shadow: none; }
+    .mw-dots i.m { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.25); opacity: .6; }
+    .mw-dots i.live { box-shadow: 0 0 0 2px #fff; background: conic-gradient(var(--good) calc(var(--p) * 1%), var(--bad) 0); animation: blink 1.6s infinite; }
+    .mw-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; font-weight: 600; color: var(--muted); }
+    .mw-legend b { color: #fff; font-weight: 800; }
     .me .place { width: 48px; height: 48px; border-radius: 50%; background: #fff; color: var(--deep); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 17px; flex: none; }
     .me .place.top { background: var(--gold); color: var(--gold-ink); }
     .me .rec { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
@@ -529,7 +543,8 @@
         '<div class="place' + (rank <= 3 ? ' top' : '') + '">' + ord(rank) + '</div>' +
         '<div><div class="rec">' + mine.w + '–' + mine.l + '</div><div class="sub">' +
         (rank === 1 ? 'In the lead 👑' : lead + ' behind the leader') + '</div></div>' +
-        '<div class="pct">' + pct(mine.w, mine.l) + '<small>Win %</small></div>');
+        '<div class="pct">' + pct(mine.w, mine.l) + '<small>Win %</small></div>' + '<div class="mw" id="mw"></div>');
+      renderMyWeek();
 
       document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === state.view)));
       const pe = state.section === 'pickem';
@@ -694,6 +709,7 @@
           if (hist[hist.length - 1] !== L.wph) hist.push(L.wph);
           if (!state.wpSeeded[id]) { state.wpSeeded[id] = true; loadStats(id, true, true); }
         });
+        renderMyWeek();
         if (state.view === 'picks') renderPicks();
         // Keep any open stats panels for live games fresh too.
         state.statsOpen.forEach((id) => { const g = d.games.find((x) => x.id === id); if (g && withLive(g).st === 'in') loadStats(id, true); });
@@ -730,6 +746,44 @@
       return '<div class="wpw">' + num(a, g.a.ab, ca, 'l') +
         '<div class="wpm"><div class="wpcap">Win probability</div><div class="wpbar"><i style="width:' + a + '%;background:' + ca + '"></i><i style="background:' + ch + '"></i></div>' + spark + '</div>' +
         num(h, g.h.ab, ch, 'r') + '</div>';
+    }
+
+    // "This week" in the record card: finished picks, games still going (with the chance your
+    // pick wins from ESPN's live win probability), and expected wins = finished wins + those chances.
+    function renderMyWeek() {
+      const d = state.data, el = $('mw');
+      if (!el || !d) return;
+      const games = d.games.map(withLive);
+      if (!games.some((g) => g.st !== 'pre')) { el.hidden = true; return; }
+      let w = 0, l = 0, live = 0, todo = 0, missed = 0, xw = 0, liveChance = 0;
+      const dots = games.map((g) => {
+        const my = (d.picks[g.id] || {})[d.me];
+        if (!my) {
+          if (started(g)) { missed++; return '<i class="m" title="Missed"></i>'; }
+          return '<i title="Not picked yet"></i>';
+        }
+        if (g.st === 'post' && g.w) {
+          if (g.w === 'TIE') return '<i title="Tie"></i>';
+          if (g.w === my) { w++; xw++; return '<i class="w" title="Right"></i>'; }
+          l++; return '<i class="l" title="Wrong"></i>';
+        }
+        if (g.st === 'in') {
+          live++;
+          let p = g.wph == null ? .5 : (my === g.h.ab ? g.wph : 1 - g.wph);
+          xw += p; liveChance += p;
+          return '<i class="live" style="--p:' + Math.round(p * 100) + '" title="Live: ' + Math.round(p * 100) + '% to win"></i>';
+        }
+        todo++;
+        return '<i title="Not started"></i>';
+      });
+      const bits = ['<span><b>' + w + '–' + l + '</b> final</span>'];
+      if (live) bits.push('<span><b>' + live + '</b> live</span>');
+      if (todo) bits.push('<span><b>' + todo + '</b> to play</span>');
+      if (missed) bits.push('<span><b>' + missed + '</b> missed</span>');
+      el.hidden = false;
+      patch(el, '<div class="mw-top"><span class="mw-t">This week</span>' +
+        (live ? '<span class="mw-x">Expected <b>' + xw.toFixed(1) + '</b> wins' + (todo ? ' so far' : '') + '</span>' : '<span class="mw-x"><b>' + w + '</b> win' + (w === 1 ? '' : 's') + (todo ? ' so far' : '') + '</span>') + '</div>' +
+        '<div class="mw-dots" style="--n:' + dots.length + '">' + dots.join('') + '</div><div class="mw-legend">' + bits.join('') + '</div>');
     }
 
     function situHtml(g) {
