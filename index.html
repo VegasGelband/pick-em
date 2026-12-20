@@ -134,25 +134,25 @@
     .mw-t { font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
     .mw-x { font-size: 13px; font-weight: 700; color: var(--muted); }
     .mw-x b { color: var(--gold); font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
-    .mwR { display: grid; grid-template-columns: 132px 1fr; gap: 16px; align-items: center; }
-    .ring { position: relative; width: 132px; height: 132px; }
-    .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
-    .sg { fill: none; stroke-width: 15; transition: stroke-dasharray .9s cubic-bezier(.3,1.3,.5,1); }
-    .sg.base { stroke: rgba(255,255,255,.18); }
-    .sg.win { stroke: var(--good); filter: drop-shadow(0 0 3px rgba(93,255,155,.7)); }
-    .sg.loss { stroke: var(--bad); }
-    .sg.miss { stroke: rgba(0,0,0,.25); }
-    .sg.live { stroke: var(--gold); filter: drop-shadow(0 0 4px rgba(255,210,63,.9)); animation: blink 1.6s infinite; }
-    .ctr { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
-    .ctr b { font-family: Fraunces, Georgia, serif; font-size: 38px; font-weight: 800; color: var(--gold); text-shadow: 0 2px 0 rgba(0,0,0,.25); }
-    .ctr small { font-size: 10px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; margin-top: 4px; }
-    .rlist .mw-t { margin-bottom: 4px; }
-    .rr { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; font-size: 14px; font-weight: 700; }
-    .rr b { font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums; }
-    .rr.w b { color: var(--good); } .rr.l b { color: #ff9a9a; } .rr.live b { color: var(--gold); }
-    .rr .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #e5383b; margin: 0 3px 1px 2px; animation: blink 1.2s infinite; vertical-align: middle; }
-    .best { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 700; color: var(--muted); }
-    .best b { color: #fff; }
+    .mw-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .mw-chips .c { font-size: 12px; font-weight: 800; padding: 5px 9px; border-radius: 999px; background: rgba(255,255,255,.14); }
+    .mw-chips .c.w { background: rgba(93,255,155,.22); } .mw-chips .c.l { background: rgba(255,107,107,.22); }
+    .mw-chips .c.live { background: #e5383b; animation: blink 1.6s infinite; }
+    .mwB-head { display: flex; justify-content: space-between; align-items: baseline; }
+    .mwB-x { font-size: 13px; font-weight: 700; color: var(--muted); }
+    .mwB-x b { font-family: Fraunces, Georgia, serif; font-size: 28px; color: var(--gold); text-shadow: 0 2px 0 rgba(0,0,0,.2); }
+    .field { position: relative; height: 46px; margin: 26px 24px 0 0; border-radius: 10px; overflow: visible;
+      background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--n) - 2px), rgba(255,255,255,.35) calc(100% / var(--n) - 2px) calc(100% / var(--n))),
+        repeating-linear-gradient(90deg, #1c8f4a 0 calc(200% / var(--n)), #22a356 calc(200% / var(--n)) calc(400% / var(--n)));
+      box-shadow: inset 0 0 0 2px rgba(255,255,255,.55), 0 4px 0 rgba(0,0,0,.2); }
+    .field .ez { position: absolute; right: -24px; top: 0; bottom: 0; width: 24px; border-radius: 0 10px 10px 0; background: repeating-linear-gradient(45deg, var(--gold) 0 6px, #e8b923 6px 12px); box-shadow: inset 0 0 0 2px rgba(255,255,255,.55); }
+    .field i { position: absolute; top: 8px; bottom: 8px; border-radius: 4px; transition: all .9s cubic-bezier(.3,1.3,.5,1); }
+    .field .won { left: 0; background: var(--gold); box-shadow: 0 0 10px rgba(255,210,63,.6); }
+    .field .maybe { background: repeating-linear-gradient(45deg, rgba(255,210,63,.85) 0 5px, rgba(255,210,63,.25) 5px 10px); }
+    .field .ball { position: absolute; top: 50%; font-size: 26px; transform: translate(-50%, -50%) rotate(-25deg); transition: left .9s cubic-bezier(.3,1.3,.5,1); filter: drop-shadow(0 3px 2px rgba(0,0,0,.35)); }
+    .field .post { position: absolute; top: -8px; bottom: -8px; width: 3px; margin-left: -1.5px; background: #fff; border-radius: 2px; }
+    .field .post b { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 900; white-space: nowrap; background: #fff; color: var(--deep); padding: 1px 5px; border-radius: 6px; margin-bottom: 2px; }
+    .ticks { display: flex; justify-content: space-between; font-size: 10px; font-weight: 800; color: var(--muted); margin: 4px 24px 0 0; }
     .me .place { width: 48px; height: 48px; border-radius: 50%; background: #fff; color: var(--deep); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 17px; flex: none; }
     .me .place.top { background: var(--gold); color: var(--gold-ink); }
     .me .rec { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
@@ -812,30 +812,29 @@
       const m = myWeek();
       if (!m.started) { el.hidden = true; return; }
       el.hidden = false;
-      patch(el, myWeekRing(m));
+      patch(el, myWeekDrive(m));
     }
 
-    // The week as a ring: one segment per game in kickoff order. Green = right, red = wrong,
-    // gold fills a live game's segment by your pick's chance to win, faint = not started.
-    // Expected wins sit in the middle.
-    function myWeekRing(m) {
-      const R = 48, C = 2 * Math.PI * R, n = Math.max(1, m.n), gap = n > 1 ? Math.min(4, C / n * .18) : 0, seg = C / n - gap;
-      let arcs = '';
-      m.items.forEach((it, i) => {
-        const off = -(i * C / n); // svg is turned so this starts at 12 o'clock
-        const arc = (len, cls, extra) => '<circle class="' + cls + '" r="' + R + '" cx="60" cy="60" stroke-dasharray="' + Math.max(0, len).toFixed(2) + ' ' + C.toFixed(2) + '" stroke-dashoffset="' + off.toFixed(2) + '"' + (extra || '') + '/>';
-        if (it.kind === 'live') arcs += arc(seg, 'sg base') + arc(seg * it.p, 'sg live');
-        else arcs += arc(seg, 'sg ' + ({ w: 'win', l: 'loss', tie: 'base', miss: 'miss', none: 'base', todo: 'base' })[it.kind]);
-      });
+    function mwChips(m) {
+      const c = ['<span class="c w">✅ ' + m.w + ' right</span>', '<span class="c l">❌ ' + m.l + ' wrong</span>'];
+      if (m.live) c.push('<span class="c live">🔴 ' + m.live + ' live</span>');
+      if (m.todo) c.push('<span class="c">⏳ ' + m.todo + ' to play</span>');
+      if (m.missed) c.push('<span class="c">😴 ' + m.missed + ' missed</span>');
+      return '<div class="mw-chips">' + c.join('') + '</div>';
+    }
+
+    // Option B: your week as a drive down the field. Locked wins in gold, live chances hatched,
+    // the football sits at your expected wins and the goal post marks your best case.
+    function myWeekDrive(m) {
+      const pct = (x) => (100 * x / Math.max(1, m.n)).toFixed(2) + '%';
       const best = m.w + m.live + m.todo;
-      const row = (icon, label, val, cls) => '<div class="rr' + (cls ? ' ' + cls : '') + '"><span>' + icon + ' ' + label + '</span><b>' + val + '</b></div>';
-      return '<div class="mwR"><div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true">' + arcs + '</svg>' +
-        '<div class="ctr"><b>' + (m.live ? m.xw.toFixed(1) : m.w) + '</b><small>' + (m.live ? 'expected' : 'wins') + '</small></div></div>' +
-        '<div class="rlist"><div class="mw-t">This week</div>' +
-        row('✅', 'Right', m.w, 'w') + row('❌', 'Wrong', m.l, 'l') +
-        (m.live ? row('<i class="dot"></i>', 'Live', m.live, 'live') : '') +
-        (m.todo ? row('⏳', 'To play', m.todo) : '') + (m.missed ? row('😴', 'Missed', m.missed) : '') +
-        '<div class="best">Best case <b>' + best + '</b> of ' + m.n + '</div></div></div>';
+      return '<div class="mwB"><div class="mwB-head"><span class="mw-t">This week</span><span class="mwB-x">' +
+        (m.live ? 'Projected <b>' + m.xw.toFixed(1) + '</b>' : '<b>' + m.w + '</b> win' + (m.w === 1 ? '' : 's')) + ' <small>of ' + m.n + '</small></span></div>' +
+        '<div class="field" style="--n:' + m.n + '"><div class="ez"></div>' +
+        '<i class="won" style="width:' + pct(m.w) + '"></i><i class="maybe" style="left:' + pct(m.w) + ';width:' + pct(m.liveX) + '"></i>' +
+        '<span class="post" style="left:' + pct(best) + '"><b>Best ' + best + '</b></span>' +
+        '<span class="ball" style="left:' + pct(m.xw) + '">🏈</span></div>' +
+        '<div class="ticks"><span>0</span><span>' + Math.round(m.n / 2) + '</span><span>' + m.n + '</span></div>' + mwChips(m) + '</div>';
     }
 
     function situHtml(g) {
