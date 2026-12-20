@@ -185,18 +185,26 @@
     .mwB-head { display: flex; justify-content: space-between; align-items: baseline; }
     .mwB-x { font-size: 13px; font-weight: 700; color: var(--muted); }
     .mwB-x b { font-family: Fraunces, Georgia, serif; font-size: 28px; color: var(--gold); text-shadow: 0 2px 0 rgba(0,0,0,.2); }
-    .field { position: relative; height: 46px; margin: 26px 24px 0 0; border-radius: 10px; overflow: visible;
-      background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--n) - 2px), rgba(255,255,255,.35) calc(100% / var(--n) - 2px) calc(100% / var(--n))),
+    /* One continuous field: rounded only at the outer ends, end zone joined at a white goal line. */
+    .field { position: relative; height: 46px; margin: 26px 26px 0 0; border: 2px solid rgba(255,255,255,.55); border-right: 0; border-radius: 12px 0 0 12px;
+      background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--n) - 1.5px), rgba(255,255,255,.28) calc(100% / var(--n) - 1.5px) calc(100% / var(--n))),
         repeating-linear-gradient(90deg, #1c8f4a 0 calc(200% / var(--n)), #22a356 calc(200% / var(--n)) calc(400% / var(--n)));
-      box-shadow: inset 0 0 0 2px rgba(255,255,255,.55), 0 4px 0 rgba(0,0,0,.2); }
-    .field .ez { position: absolute; right: -24px; top: 0; bottom: 0; width: 24px; border-radius: 0 10px 10px 0; background: repeating-linear-gradient(45deg, var(--gold) 0 6px, #e8b923 6px 12px); box-shadow: inset 0 0 0 2px rgba(255,255,255,.55); }
-    .field i { position: absolute; top: 8px; bottom: 8px; border-radius: 4px; transition: all .9s cubic-bezier(.3,1.3,.5,1); }
-    .field .won { left: 0; background: var(--gold); box-shadow: 0 0 10px rgba(255,210,63,.6); }
-    .field .maybe { background: repeating-linear-gradient(45deg, rgba(255,210,63,.85) 0 5px, rgba(255,210,63,.25) 5px 10px); }
+      box-shadow: 0 4px 0 rgba(0,0,0,.2); }
+    html.dark .field { background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--n) - 1.5px), rgba(255,255,255,.18) calc(100% / var(--n) - 1.5px) calc(100% / var(--n))),
+        repeating-linear-gradient(90deg, #15693a 0 calc(200% / var(--n)), #187a43 calc(200% / var(--n)) calc(400% / var(--n))); border-color: rgba(255,255,255,.35); }
+    .field .ez { position: absolute; left: 100%; top: -2px; bottom: -2px; width: 26px; border: 2px solid rgba(255,255,255,.55); border-left: 3px solid #fff; border-radius: 0 12px 12px 0;
+      background: var(--gold); box-shadow: 0 4px 0 rgba(0,0,0,.2); }
+    html.dark .field .ez { border-color: rgba(255,255,255,.35); border-left-color: #fff; }
+    .field .fill { position: absolute; left: 0; top: 9px; bottom: 9px; display: flex; border-radius: 0 6px 6px 0; overflow: hidden; transition: width .9s cubic-bezier(.3,1.3,.5,1); }
+    .field .fill i { display: block; height: 100%; }
+    .field .won { background: var(--gold); }
+    .field .maybe { background: repeating-linear-gradient(45deg, rgba(255,210,63,.95) 0 5px, rgba(255,210,63,.4) 5px 10px); }
     .field .ball { position: absolute; top: 50%; font-size: 26px; transform: translate(-50%, -50%) rotate(-25deg); transition: left .9s cubic-bezier(.3,1.3,.5,1); filter: drop-shadow(0 3px 2px rgba(0,0,0,.35)); }
-    .field .post { position: absolute; top: -8px; bottom: -8px; width: 3px; margin-left: -1.5px; background: #fff; border-radius: 2px; }
+    .field .post { position: absolute; top: -10px; bottom: -10px; width: 3px; margin-left: -1.5px; background: #fff; border-radius: 2px; }
     .field .post b { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 900; white-space: nowrap; background: #fff; color: var(--deep); padding: 1px 5px; border-radius: 6px; margin-bottom: 2px; }
-    .ticks { display: flex; justify-content: space-between; font-size: 10px; font-weight: 800; color: var(--muted); margin: 4px 24px 0 0; }
+    .ticks { position: relative; height: 14px; margin: 5px 26px 0 0; font-size: 10px; font-weight: 800; color: var(--muted); }
+    .ticks span { position: absolute; top: 0; transform: translateX(-50%); }
+    .ticks span:first-child { transform: none; }
     .me .place { width: 48px; height: 48px; border-radius: 50%; background: #fff; color: var(--deep); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 17px; flex: none; }
     .me .place.top { background: var(--gold); color: var(--gold-ink); }
     .me .rec { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
@@ -932,10 +940,10 @@
       return '<div class="mwB"><div class="mwB-head"><span class="mw-t">This week</span><span class="mwB-x">' +
         (m.live ? 'Projected <b>' + m.xw.toFixed(1) + '</b>' : '<b>' + m.w + '</b> win' + (m.w === 1 ? '' : 's')) + ' <small>of ' + m.n + '</small></span></div>' +
         '<div class="field" style="--n:' + m.n + '"><div class="ez"></div>' +
-        '<i class="won" style="width:' + pct(m.w) + '"></i><i class="maybe" style="left:' + pct(m.w) + ';width:' + pct(m.liveX) + '"></i>' +
+        '<div class="fill" style="width:' + pct(m.w + m.liveX) + '"><i class="won" style="flex:' + m.w + ' 0 0"></i><i class="maybe" style="flex:' + m.liveX.toFixed(3) + ' 0 0"></i></div>' +
         '<span class="post" style="left:' + pct(best) + '"><b>Best ' + best + '</b></span>' +
         '<span class="ball" style="left:' + pct(m.xw) + '">🏈</span></div>' +
-        '<div class="ticks"><span>0</span><span>' + Math.round(m.n / 2) + '</span><span>' + m.n + '</span></div>' + mwChips(m) + '</div>';
+        '<div class="ticks"><span style="left:0">0</span><span style="left:' + pct(Math.round(m.n / 2)) + '">' + Math.round(m.n / 2) + '</span><span style="left:100%">' + m.n + '</span></div>' + mwChips(m) + '</div>';
     }
 
     function situHtml(g) {
