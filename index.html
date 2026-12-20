@@ -48,6 +48,7 @@
     html.dark .team { background: #1b4029; color: #eef8f1; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
     html.dark .team .rc { color: rgba(238,248,241,.65); }
     html.dark .team.mine { background: var(--tc); color: var(--ti, #fff); }
+    html.dark .team.mine .rc { color: inherit; } html.dark .team.mine .sp { background: rgba(255,255,255,.25); color: inherit; }
     html.dark .day, html.dark .seg button[aria-selected="true"], html.dark .menu button[data-section][aria-current="true"],
     html.dark .statbtn[aria-expanded="true"], html.dark .me .place:not(.top) { background: #d7ecdd; color: #072414; }
     html.dark .toast:not(.bad) { background: #d7ecdd; }
@@ -280,6 +281,24 @@
     .srcs { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; }
     .srcs a { color: #fff; font-weight: 700; }
     .fine { color: var(--muted); font-size: 12px; margin-top: 6px; }
+    .team .sp { font-size: 12px; font-weight: 900; padding: 2px 8px; border-radius: 999px; background: rgba(0,0,0,.08); color: #4f6b5a; font-variant-numeric: tabular-nums; }
+    .team .sp.fav { background: #13301f; color: #fff; }
+    .team.mine .sp { background: rgba(255,255,255,.25); color: inherit; }
+    html.dark .team .sp { background: rgba(255,255,255,.12); color: rgba(238,248,241,.8); } html.dark .team .sp.fav { background: #eef8f1; color: #0a3119; }
+    .pgchips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
+    .pgchips span { font-size: 12px; font-weight: 800; padding: 5px 10px; border-radius: 999px; background: rgba(0,0,0,.18); }
+    .pline { display: flex; flex-wrap: wrap; gap: 6px; } .pline span { font-weight: 800; font-size: 13px; padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,.12); }
+    .inj { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; padding: 4px 0; font-size: 13px; }
+    .inj small { color: var(--muted); font-weight: 700; } .inj .what { color: var(--muted); font-size: 12px; }
+    .inj .st { font-size: 10px; font-weight: 900; text-align: center; padding: 3px 0; border-radius: 6px; background: rgba(255,255,255,.15); }
+    .inj .st-O { background: var(--bad); } .inj .st-D { background: #ff9f43; color: #3a1d00; } .inj .st-Q { background: var(--gold); color: var(--gold-ink); }
+    .form { display: flex; align-items: center; justify-content: space-between; padding: 4px 0; }
+    .form .fn { display: flex; align-items: center; gap: 6px; font-weight: 800; } .form .fn img { width: 22px; height: 22px; }
+    .form .fr { display: flex; gap: 4px; }
+    .form .fr i { width: 26px; height: 26px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-style: normal; font-weight: 900; font-size: 12px; background: rgba(255,255,255,.15); }
+    .form .fr i.rW { background: var(--good); color: #003b18; } .form .fr i.rL { background: var(--bad); }
+    .lead2 { display: grid; grid-template-columns: 112px 1fr; text-align: left; gap: 8px; padding: 5px 0; font-size: 13px; border-top: 1px solid var(--line); }
+    .lead2:first-of-type { border-top: 0; } .lead2 .who { color: var(--muted); font-weight: 700; } .lead2 small { color: var(--muted); }
     .tblock { padding: 10px 0 6px; border-top: 1px solid var(--line); }
     .tblock:first-of-type { border-top: 0; padding-top: 0; }
     .thead2 { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
@@ -447,7 +466,7 @@
 
     const state = {
       token: localStorage.getItem('pe:token') || '', data: null, view: 'picks', type: 0, week: 0,
-      open: new Set(), saving: {}, live: {}, statsOpen: new Set(), sum: {}, adv: {}, wpHist: {}, wpSeeded: {}, ou: null, credential: '', section: 'pickem',
+      open: new Set(), saving: {}, live: {}, statsOpen: new Set(), sum: {}, adv: {}, pre: {}, wpHist: {}, wpSeeded: {}, ou: null, credential: '', section: 'pickem',
     };
 
     async function api(action, payload) {
@@ -549,7 +568,9 @@
         state.data = out; state.type = out.type; state.week = out.week;
         if (out.type === out.current.type && out.week === out.current.week) localStorage.setItem('pe:data', JSON.stringify(out));
         render();
-        pollLive();
+        pollLive(state.pgWeek !== out.type + '-' + out.week);
+        state.pgWeek = out.type + '-' + out.week;
+        loadPregame();
       } catch (err) {
         if (!state.token) return;
         if (!state.data) { $('status').hidden = false; $('status').textContent = 'Couldn’t load: ' + err.message; }
@@ -665,7 +686,7 @@
           (g.st === 'in' && g.poss === s.ab ? '<span class="poss" title="Has the ball">🏈</span>' : '') +
           (s.logo ? '<img src="' + esc(s.logo) + '" alt="" loading="lazy">' : '') +
           '<span class="nm">' + esc(s.name) + '</span>' +
-          (g.st !== 'pre' ? '<span class="sc">' + esc(s.score) + '</span>' : '<span class="rc">' + esc(s.rec) + '</span>') +
+          (g.st !== 'pre' ? '<span class="sc">' + esc(s.score) + '</span>' : '<span class="rc">' + esc(s.rec) + '</span>' + spreadBadge(g, s)) +
           '</button>';
       };
 
@@ -691,7 +712,7 @@
       }
 
       return '<div class="game"><div class="ghead"><span>' + left + '</span><span>' + right + '</span></div>' +
-        '<div class="teams">' + teamBtn(g.a) + '<span class="at">@</span>' + teamBtn(g.h) + '</div>' + situHtml(g) + crowd + statsHtml(g) + '</div>';
+        '<div class="teams">' + teamBtn(g.a) + '<span class="at">@</span>' + teamBtn(g.h) + '</div>' + situHtml(g) + pregameHtml(g) + crowd + statsHtml(g) + previewHtml(g) + '</div>';
     }
 
     // ---------------- Live scores (straight from ESPN, every 20 seconds while games are on) ----------------
@@ -727,6 +748,8 @@
           let w = '';
           if (st.state === 'post' && st.completed) w = A.winner ? (A.team || {}).abbreviation : H.winner ? (H.team || {}).abbreviation : 'TIE';
           const prob = (sit.lastPlay || {}).probability;
+          const odds = (c.odds || [])[0] || {};
+          const wx = ev.weather || {};
           state.live[String(ev.id)] = {
             as: A.score == null ? '' : String(A.score), hs: H.score == null ? '' : String(H.score),
             g: {
@@ -734,6 +757,8 @@
               poss: abById[sit.possession] || '', dd: sit.downDistanceText || '', rz: !!sit.isRedZone,
               last: ((sit.lastPlay || {}).text || '').trim(),
               wph: prob && prob.homeWinPercentage != null ? prob.homeWinPercentage : null,
+              line: odds.details || '', ou: odds.overUnder == null ? null : odds.overUnder,
+              indoor: !!(c.venue || {}).indoor, wx: wx.temperature == null ? null : { t: wx.temperature, d: wx.displayValue || '' },
             },
           };
         });
@@ -764,7 +789,7 @@
 
     // Live win probability on the card: big % per side, a bar that slides as it changes, and a
     // little line showing how it has swung so far (home team up, away team down).
-    function wpHtml(g) {
+    function wpHtml(g, cap) {
       if (g.wph == null) return '';
       const h = Math.round(g.wph * 100), a = 100 - h;
       const ca = brightColor(g.a, '#a9d4ff'), ch = brightColor(g.h, '#ffd23f');
@@ -779,7 +804,7 @@
       }
       const num = (v, ab, c, side) => '<div class="wpn ' + side + (v > 50 ? ' fav' : '') + '"><b>' + v + '<small>%</small></b><span><i style="background:' + c + '"></i>' + esc(ab) + '</span></div>';
       return '<div class="wpw">' + num(a, g.a.ab, ca, 'l') +
-        '<div class="wpm"><div class="wpcap">Win probability</div><div class="wpbar"><i style="width:' + a + '%;background:' + ca + '"></i><i style="background:' + ch + '"></i></div>' + spark + '</div>' +
+        '<div class="wpm"><div class="wpcap">' + (cap || 'Win probability') + '</div><div class="wpbar"><i style="width:' + a + '%;background:' + ca + '"></i><i style="background:' + ch + '"></i></div>' + spark + '</div>' +
         num(h, g.h.ab, ch, 'r') + '</div>';
     }
 
@@ -993,6 +1018,164 @@
           chip(a.xqbr == null ? '–' : Math.round(a.xqbr), 'xQBR', a.xqbrP) + '</div>' : '') + '</div>';
     }
 
+    // ---------------- Upcoming games: ESPN line, pregame win probability, and a Preview panel ----------------
+    function parseLine(g) {
+      const m = /^([A-Z]{2,4})\s+([-+]?\d+(?:\.\d+)?)$/.exec(String(g.line || '').trim());
+      if (!m) return /even|pk|pick/i.test(g.line || '') ? { fav: '', n: 0 } : null;
+      return { fav: m[1], n: Math.abs(+m[2]) };
+    }
+    function spreadBadge(g, s) {
+      const L = parseLine(g);
+      if (!L) return '';
+      if (!L.n) return '<span class="sp">Pick ’em</span>';
+      return '<span class="sp' + (L.fav === s.ab ? ' fav' : '') + '">' + (L.fav === s.ab ? '−' : '+') + L.n + '</span>';
+    }
+    const wxIcon = (d) => /snow|flurr/i.test(d) ? '🌨️' : /rain|shower|drizzle/i.test(d) ? '🌧️' : /storm|thunder/i.test(d) ? '⛈️' : /fog/i.test(d) ? '🌫️' : /cloud|overcast/i.test(d) ? (/partly|mostly sunny/i.test(d) ? '⛅' : '☁️') : /wind/i.test(d) ? '💨' : '☀️';
+
+    function pregameHtml(g) {
+      if (g.st !== 'pre') return '';
+      const P = (state.pre[g.id] || {}).data;
+      let html = '';
+      if (P && P.pred) html += wpHtml(Object.assign({}, g, { wph: P.pred }), 'ESPN win probability');
+      const chips = [];
+      if (g.indoor) chips.push('🏟️ Indoors');
+      else if (g.wx) chips.push(wxIcon(g.wx.d) + ' ' + esc(g.wx.t) + '°' + (P && P.gust ? ' · 💨 ' + esc(P.gust) + ' mph' : ''));
+      if (P && P.outs) chips.push('🚑 ' + P.outs + ' out');
+      if (chips.length) html += '<div class="pgchips">' + chips.map((c) => '<span>' + c + '</span>').join('') + '</div>';
+      return html;
+    }
+
+    async function loadPregame() {
+      const d = state.data;
+      if (!d) return;
+      const ids = d.games.filter((g) => withLive(g).st === 'pre').map((g) => g.id);
+      for (let i = 0; i < ids.length; i += 4) {
+        await Promise.all(ids.slice(i, i + 4).map((id) => loadPreview(id, false)));
+        if (state.data !== d) return;
+        if (state.view === 'picks' && state.section === 'pickem') renderPicks();
+      }
+    }
+
+    // Trimmed previews are kept on the phone for 30 minutes so flipping weeks stays quick.
+    async function loadPreview(id, rerender) {
+      const fresh = (x) => x && x.data && Date.now() - x.at < 30 * 60000;
+      if (fresh(state.pre[id])) return;
+      try { const c = JSON.parse(localStorage.getItem('pe:pre:' + id) || 'null'); if (fresh(c)) { state.pre[id] = c; if (rerender) renderPicks(); return; } } catch (e) {}
+      try {
+        const j = await (await fetch(ESPN + 'summary?event=' + encodeURIComponent(id))).json();
+        state.pre[id] = { data: trimPreview(j), at: Date.now() };
+        try { localStorage.setItem('pe:pre:' + id, JSON.stringify(state.pre[id])); } catch (e) {}
+      } catch (e) { if (!state.pre[id]) state.pre[id] = { error: true }; }
+      if (rerender) renderPicks();
+    }
+
+    function trimPreview(j) {
+      const comp = ((j.header || {}).competitions || [])[0] || {};
+      const abById = {}; (comp.competitors || []).forEach((c) => { if (c.team) abById[c.team.id] = c.team.abbreviation; });
+      const pr = j.predictor || {};
+      let pred = null;
+      const ph = parseFloat((pr.homeTeam || {}).gameProjection), pa = parseFloat((pr.awayTeam || {}).gameProjection);
+      if (!isNaN(ph) && !isNaN(pa) && ph + pa > 0) pred = ph / (ph + pa);
+      const rank = { Out: 0, Doubtful: 1, Questionable: 2, Suspension: 3, 'Injured Reserve': 4 };
+      const inj = {}; let outs = 0;
+      (j.injuries || []).forEach((t) => {
+        const ab = (t.team || {}).abbreviation;
+        const list = (t.injuries || []).map((x) => ({
+          name: (x.athlete || {}).displayName || '', pos: ((x.athlete || {}).position || {}).abbreviation || '',
+          st: x.status || '', what: (x.details || {}).type || '',
+        })).filter((x) => x.st !== 'Active');
+        list.sort((a, b) => (rank[a.st] == null ? 5 : rank[a.st]) - (rank[b.st] == null ? 5 : rank[b.st]));
+        outs += list.filter((x) => x.st === 'Out' || x.st === 'Doubtful').length;
+        inj[ab] = list;
+      });
+      const last5 = {};
+      (j.lastFiveGames || []).forEach((t) => {
+        last5[(t.team || {}).abbreviation] = (t.events || []).map((e) => ({ r: e.gameResult, at: e.atVs, opp: (e.opponent || {}).abbreviation, score: e.score }));
+      });
+      const leaders = {};
+      (j.leaders || []).forEach((t) => {
+        const m = {};
+        (t.leaders || []).forEach((c) => { const L = (c.leaders || [])[0]; if (L) m[c.name] = { name: (L.athlete || {}).displayName || '', v: L.displayValue || '' }; });
+        leaders[(t.team || {}).abbreviation] = m;
+      });
+      const stats = {};
+      ((j.boxscore || {}).teams || []).forEach((t) => { const m = {}; (t.statistics || []).forEach((x) => (m[x.label] = x.displayValue)); stats[(t.team || {}).abbreviation] = m; });
+      const gi = j.gameInfo || {}, w = gi.weather || {}, v = gi.venue || {};
+      const pc = (j.pickcenter || [])[0] || {};
+      const ml = (o) => o && o.moneyLine != null ? (o.moneyLine > 0 ? '+' : '') + o.moneyLine : '';
+      return {
+        pred, outs, inj, last5, leaders, stats,
+        gust: w.gust || null, precip: w.precipitation || null,
+        venue: v.fullName || '', city: [((v.address || {}).city), ((v.address || {}).state)].filter(Boolean).join(', '), grass: v.grass,
+        ml: { a: ml(pc.awayTeamOdds), h: ml(pc.homeTeamOdds) }, provider: (pc.provider || {}).name || '',
+      };
+    }
+
+    function previewHtml(g) {
+      if (g.st !== 'pre') return '';
+      const open = state.statsOpen.has(g.id);
+      let html = '<button class="statbtn" data-g="' + esc(g.id) + '" aria-expanded="' + open + '">' + (open ? 'Hide preview ▴' : '🔎 Preview: injuries, weather, stats') + '</button>';
+      if (!open) return html;
+      const S = state.pre[g.id] || {};
+      if (!S.data) return html + '<div class="stats">' + (S.error ? 'Couldn’t load the preview from ESPN. Try again in a bit.' : 'Loading preview…') + '</div>';
+      const P = S.data, T = [g.a, g.h];
+      const logo = (t) => https(t.logo) ? '<img src="' + esc(t.logo) + '" alt="">' : '';
+      let out = '';
+
+      // The line
+      const L = parseLine(g);
+      const odds = [];
+      if (L) odds.push(L.n ? esc(L.fav) + ' −' + L.n : 'Pick ’em');
+      if (P.ml.a && P.ml.h) odds.push('ML ' + esc(g.a.ab) + ' ' + esc(P.ml.a) + ' / ' + esc(g.h.ab) + ' ' + esc(P.ml.h));
+      if (odds.length) out += '<h4>The line</h4><div class="pline">' + odds.map((o) => '<span>' + o + '</span>').join('') + '</div>';
+
+      // Where & weather
+      const wbits = [];
+      if (P.venue) wbits.push(esc(P.venue) + (P.city ? ' · ' + esc(P.city) : ''));
+      if (g.indoor) wbits.push('🏟️ Indoors, no weather worries');
+      else if (g.wx) wbits.push(wxIcon(g.wx.d) + ' ' + esc(g.wx.d) + ', ' + esc(g.wx.t) + '°' + (P.gust ? ' · wind gusts ' + esc(P.gust) + ' mph' : '') + (P.precip ? ' · ' + esc(P.precip) + '% precip' : ''));
+      if (P.grass != null) wbits.push(P.grass ? '🌱 Grass' : '🧪 Turf');
+      if (wbits.length) out += '<h4>Where & weather</h4>' + wbits.map((b) => '<div class="lead"><span>' + b + '</span></div>').join('');
+
+      // Injuries
+      out += '<h4>Injuries</h4>';
+      T.forEach((t) => {
+        const list = (P.inj[t.ab] || []);
+        const now = list.filter((x) => x.st !== 'Injured Reserve'), ir = list.length - now.length;
+        out += '<div class="tblock"><div class="thead2">' + logo(t) + esc(t.name) + '</div>' +
+          (now.length ? now.slice(0, 8).map((x) => '<div class="inj"><span class="st st-' + esc(x.st.charAt(0)) + '">' + esc(x.st === 'Questionable' ? 'Q' : x.st === 'Doubtful' ? 'D' : x.st === 'Out' ? 'OUT' : x.st) + '</span><span>' + esc(x.name) + ' <small>' + esc(x.pos) + '</small></span><span class="what">' + esc(x.what) + '</span></div>').join('') : '<div class="fine">Nobody on the game-status report.</div>') +
+          (ir ? '<div class="fine">+ ' + ir + ' on injured reserve</div>' : '') + '</div>';
+      });
+
+      // Recent form
+      out += '<h4>Last 5 games</h4>';
+      T.forEach((t) => {
+        const l5 = P.last5[t.ab] || [];
+        out += '<div class="form"><span class="fn">' + logo(t) + esc(t.ab) + '</span><span class="fr">' + (l5.length ? l5.slice().reverse().map((e) => '<i class="r' + esc(e.r) + '" title="' + esc(e.at + ' ' + e.opp + ' ' + e.score) + '">' + esc(e.r) + '</i>').join('') : '–') + '</span></div>';
+      });
+
+      // Season leaders
+      let leads = '';
+      [['passingYards', 'Passing'], ['rushingYards', 'Rushing'], ['receivingYards', 'Receiving']].forEach(([k, label]) => {
+        T.forEach((t) => {
+          const x = (P.leaders[t.ab] || {})[k];
+          if (x) leads += '<div class="lead2"><span class="who">' + esc(t.ab) + ' ' + label.toLowerCase() + '</span><span><b>' + esc(x.name) + '</b><br><small>' + esc(x.v) + '</small></span></div>';
+        });
+      });
+      if (leads) out += '<h4>Season leaders</h4>' + leads;
+
+      // Season team stats
+      const sa = P.stats[g.a.ab] || {}, sh = P.stats[g.h.ab] || {};
+      const rows = [['Points Per Game', 'Points per game'], ['Points Allowed Per Game', 'Points allowed'], ['Total Yards', 'Yards per game'], ['Yards Allowed', 'Yards allowed'],
+        ['Yards Passing', 'Pass yards'], ['Yards Rushing', 'Rush yards']].filter(([k]) => sa[k] != null || sh[k] != null);
+      if (rows.length) {
+        out += '<h4>Season averages</h4><div class="tstat"><div class="hd">' + logo(g.a) + esc(g.a.ab) + '</div><div></div><div class="hd r">' + esc(g.h.ab) + logo(g.h) + '</div>' +
+          rows.map(([k, label]) => '<div class="v">' + esc(sa[k] || '–') + '</div><div class="k">' + label + '</div><div class="v r">' + esc(sh[k] || '–') + '</div>').join('') + '</div>';
+      }
+      out += '<div class="srcs"><a href="https://www.espn.com/nfl/game/_/gameId/' + encodeURIComponent(g.id) + '" target="_blank" rel="noopener">ESPN preview ↗</a></div>';
+      return html + '<div class="stats">' + out + '</div>';
+    }
+
     // Tap a team to pick it; tap it again to clear. Saved right away, undone if the save fails.
     const queue = {};
     function tapTeam(gameId, team) {
@@ -1182,7 +1365,11 @@
       if (sb) {
         const id = sb.dataset.g;
         if (state.statsOpen.has(id)) state.statsOpen.delete(id);
-        else { state.statsOpen.add(id); loadStats(id); }
+        else {
+          state.statsOpen.add(id);
+          const g = state.data.games.find((x) => x.id === id);
+          if (g && withLive(g).st === 'pre') loadPreview(id, true); else loadStats(id);
+        }
         return renderPicks();
       }
     });
