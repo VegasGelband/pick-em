@@ -84,6 +84,24 @@
     .wn-go { width: 100%; padding: 17px; border: 0; border-radius: 15px; background: var(--wn-accent); color: #fff; font: 700 17px Inter, -apple-system, sans-serif; cursor: pointer; transition: transform .1s ease, filter .1s ease; }
     html.dark .wn-go { color: #062312; }
     .wn-go:active { transform: scale(.98); filter: brightness(.92); }
+    .sheet .qrbox { width: 210px; height: 210px; margin: 18px auto 6px; padding: 16px; border-radius: 24px; background: #fff; color: #0b3d20; box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 10px 30px rgba(0,0,0,.12); }
+    .sheet .qrbox svg { width: 100%; height: 100%; display: block; }
+    .wn-alt { width: 100%; margin-top: 10px; padding: 15px; border: 0; border-radius: 15px; background: rgba(127,127,127,.14); color: var(--wn-ink); font: 700 16px Inter, -apple-system, sans-serif; cursor: pointer; }
+    .wn-alt:active { transform: scale(.98); }
+    .sheet-note { margin: 14px 4px 0; color: var(--wn-sub); font-size: 13px; text-align: center; line-height: 1.4; }
+    .appicon { width: 72px; height: 72px; border-radius: 17px; box-shadow: 0 6px 18px rgba(0,0,0,.2); margin-bottom: 16px; object-fit: cover; }
+    .step { display: grid; grid-template-columns: 40px 1fr; gap: 16px; align-items: center; margin-bottom: 22px; animation: wnIn .55s cubic-bezier(.2,.9,.25,1) both; }
+    .step .n { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: rgba(18,161,80,.12); color: var(--wn-accent); }
+    .step .n svg { width: 24px; height: 24px; }
+    .step b { font-weight: 700; } .step div { font-size: 16px; line-height: 1.4; }
+    .step .kbd { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; margin: 0 2px; border-radius: 8px; background: rgba(127,127,127,.14); font-weight: 700; font-size: 14px; white-space: nowrap; }
+    .step .kbd svg { width: 16px; height: 16px; }
+    .sheet h2 { font-size: 28px; }
+    .instbar { display: flex; align-items: center; gap: 12px; width: 100%; margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); text-align: left; cursor: pointer; }
+    .instbar img { width: 38px; height: 38px; border-radius: 9px; }
+    .instbar span { flex: 1; } .instbar b { display: block; font-size: 15px; } .instbar small { color: var(--muted); font-size: 13px; font-weight: 600; }
+    .instbar em { font-style: normal; font-weight: 800; font-size: 14px; background: #fff; color: var(--deep); padding: 7px 14px; border-radius: 999px; }
+    .instbar i { font-style: normal; color: var(--muted); font-size: 14px; padding: 6px; margin-right: -4px; }
     /* No double-tap zoom anywhere: taps on buttons register immediately. */
     html, body, button, a, select { touch-action: manipulation; }
     [hidden] { display: none !important; }
@@ -119,7 +137,7 @@
     .menu.open { transform: none; }
     .menu-head { font-family: Fraunces, Georgia, serif; font-weight: 800; font-size: 26px; margin: 0 6px 14px; }
     .menu-head span { color: var(--gold); }
-    .menu button[data-section], .menu button[data-whatsnew] { display: flex; align-items: center; gap: 12px; text-align: left; border: 0; background: none; padding: 14px 12px; border-radius: 12px; font-size: 17px; font-weight: 700; cursor: pointer; }
+    .menu button[data-section], .menu button[data-whatsnew], .menu button[data-share] { display: flex; align-items: center; gap: 12px; text-align: left; border: 0; background: none; padding: 14px 12px; border-radius: 12px; font-size: 17px; font-weight: 700; cursor: pointer; }
     .menu button[data-section][aria-current="true"] { background: #fff; color: var(--deep); }
     .menu .mi { font-size: 22px; width: 28px; text-align: center; }
     .menu-foot { margin-top: auto; padding: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
@@ -406,6 +424,7 @@
       <div class="who" id="who" hidden><span id="who-name"></span><br><button class="linkbtn" id="signout">Sign out</button></div>
     </div>
 
+    <button class="instbar" id="instbar" hidden><img src="apple-touch-icon.png?v=2" alt=""><span><b>Get the app</b><small>Add Pick ’Em to your Home Screen</small></span><em>How</em><i id="instbar-x" aria-label="Not now">✕</i></button>
     <section id="signin" class="signin" hidden>
       <span class="big">🏈</span>
       <p>Our weekly NFL picks. Sign in to make yours and see how everyone’s doing.</p>
@@ -443,6 +462,26 @@
       <div id="view"></div>
     </section>
     <div class="scrim" id="scrim" hidden></div>
+    <div class="wn-scrim" id="share" hidden>
+      <div class="wn sheet" role="dialog" aria-modal="true" aria-labelledby="share-title">
+        <div class="wn-grab"></div>
+        <div class="wn-top"><h2 id="share-title">Share <span>Pick ’Em</span></h2><p>Send the link, or have a friend scan the code.</p></div>
+        <div class="qrbox"><svg viewBox="0 0 33 33" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM10 0h1v1h-1zM11 0h1v1h-1zM13 0h1v1h-1zM16 0h1v1h-1zM17 0h1v1h-1zM18 0h1v1h-1zM19 0h1v1h-1zM20 0h1v1h-1zM23 0h1v1h-1zM26 0h1v1h-1zM27 0h1v1h-1zM28 0h1v1h-1zM29 0h1v1h-1zM30 0h1v1h-1zM31 0h1v1h-1zM32 0h1v1h-1zM0 1h1v1h-1zM6 1h1v1h-1zM9 1h1v1h-1zM10 1h1v1h-1zM11 1h1v1h-1zM12 1h1v1h-1zM13 1h1v1h-1zM14 1h1v1h-1zM15 1h1v1h-1zM16 1h1v1h-1zM17 1h1v1h-1zM22 1h1v1h-1zM26 1h1v1h-1zM32 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM11 2h1v1h-1zM13 2h1v1h-1zM15 2h1v1h-1zM17 2h1v1h-1zM18 2h1v1h-1zM19 2h1v1h-1zM20 2h1v1h-1zM23 2h1v1h-1zM24 2h1v1h-1zM26 2h1v1h-1zM28 2h1v1h-1zM29 2h1v1h-1zM30 2h1v1h-1zM32 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM8 3h1v1h-1zM9 3h1v1h-1zM10 3h1v1h-1zM12 3h1v1h-1zM14 3h1v1h-1zM16 3h1v1h-1zM19 3h1v1h-1zM20 3h1v1h-1zM21 3h1v1h-1zM22 3h1v1h-1zM24 3h1v1h-1zM26 3h1v1h-1zM28 3h1v1h-1zM29 3h1v1h-1zM30 3h1v1h-1zM32 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM10 4h1v1h-1zM13 4h1v1h-1zM15 4h1v1h-1zM18 4h1v1h-1zM21 4h1v1h-1zM24 4h1v1h-1zM26 4h1v1h-1zM28 4h1v1h-1zM29 4h1v1h-1zM30 4h1v1h-1zM32 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h1v1h-1zM10 5h1v1h-1zM11 5h1v1h-1zM12 5h1v1h-1zM13 5h1v1h-1zM14 5h1v1h-1zM15 5h1v1h-1zM16 5h1v1h-1zM17 5h1v1h-1zM20 5h1v1h-1zM22 5h1v1h-1zM24 5h1v1h-1zM26 5h1v1h-1zM32 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM24 6h1v1h-1zM26 6h1v1h-1zM27 6h1v1h-1zM28 6h1v1h-1zM29 6h1v1h-1zM30 6h1v1h-1zM31 6h1v1h-1zM32 6h1v1h-1zM8 7h1v1h-1zM9 7h1v1h-1zM10 7h1v1h-1zM12 7h1v1h-1zM14 7h1v1h-1zM15 7h1v1h-1zM21 7h1v1h-1zM22 7h1v1h-1zM23 7h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM10 8h1v1h-1zM11 8h1v1h-1zM12 8h1v1h-1zM13 8h1v1h-1zM15 8h1v1h-1zM17 8h1v1h-1zM22 8h1v1h-1zM23 8h1v1h-1zM26 8h1v1h-1zM27 8h1v1h-1zM28 8h1v1h-1zM29 8h1v1h-1zM30 8h1v1h-1zM0 9h1v1h-1zM2 9h1v1h-1zM5 9h1v1h-1zM7 9h1v1h-1zM9 9h1v1h-1zM10 9h1v1h-1zM11 9h1v1h-1zM16 9h1v1h-1zM18 9h1v1h-1zM19 9h1v1h-1zM21 9h1v1h-1zM23 9h1v1h-1zM26 9h1v1h-1zM27 9h1v1h-1zM29 9h1v1h-1zM30 9h1v1h-1zM32 9h1v1h-1zM0 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM8 10h1v1h-1zM9 10h1v1h-1zM12 10h1v1h-1zM15 10h1v1h-1zM18 10h1v1h-1zM21 10h1v1h-1zM25 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h1v1h-1zM31 10h1v1h-1zM2 11h1v1h-1zM3 11h1v1h-1zM5 11h1v1h-1zM10 11h1v1h-1zM11 11h1v1h-1zM14 11h1v1h-1zM16 11h1v1h-1zM20 11h1v1h-1zM21 11h1v1h-1zM22 11h1v1h-1zM24 11h1v1h-1zM25 11h1v1h-1zM26 11h1v1h-1zM28 11h1v1h-1zM29 11h1v1h-1zM30 11h1v1h-1zM31 11h1v1h-1zM0 12h1v1h-1zM1 12h1v1h-1zM3 12h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM8 12h1v1h-1zM9 12h1v1h-1zM11 12h1v1h-1zM12 12h1v1h-1zM18 12h1v1h-1zM21 12h1v1h-1zM24 12h1v1h-1zM27 12h1v1h-1zM28 12h1v1h-1zM29 12h1v1h-1zM32 12h1v1h-1zM2 13h1v1h-1zM4 13h1v1h-1zM7 13h1v1h-1zM8 13h1v1h-1zM10 13h1v1h-1zM14 13h1v1h-1zM15 13h1v1h-1zM16 13h1v1h-1zM17 13h1v1h-1zM20 13h1v1h-1zM21 13h1v1h-1zM22 13h1v1h-1zM23 13h1v1h-1zM25 13h1v1h-1zM26 13h1v1h-1zM27 13h1v1h-1zM30 13h1v1h-1zM31 13h1v1h-1zM32 13h1v1h-1zM1 14h1v1h-1zM3 14h1v1h-1zM4 14h1v1h-1zM5 14h1v1h-1zM6 14h1v1h-1zM8 14h1v1h-1zM11 14h1v1h-1zM13 14h1v1h-1zM14 14h1v1h-1zM18 14h1v1h-1zM19 14h1v1h-1zM21 14h1v1h-1zM22 14h1v1h-1zM25 14h1v1h-1zM26 14h1v1h-1zM29 14h1v1h-1zM31 14h1v1h-1zM0 15h1v1h-1zM2 15h1v1h-1zM3 15h1v1h-1zM4 15h1v1h-1zM5 15h1v1h-1zM9 15h1v1h-1zM13 15h1v1h-1zM14 15h1v1h-1zM16 15h1v1h-1zM19 15h1v1h-1zM20 15h1v1h-1zM21 15h1v1h-1zM22 15h1v1h-1zM24 15h1v1h-1zM25 15h1v1h-1zM26 15h1v1h-1zM28 15h1v1h-1zM29 15h1v1h-1zM30 15h1v1h-1zM0 16h1v1h-1zM1 16h1v1h-1zM5 16h1v1h-1zM6 16h1v1h-1zM8 16h1v1h-1zM9 16h1v1h-1zM10 16h1v1h-1zM11 16h1v1h-1zM12 16h1v1h-1zM17 16h1v1h-1zM19 16h1v1h-1zM22 16h1v1h-1zM23 16h1v1h-1zM24 16h1v1h-1zM25 16h1v1h-1zM27 16h1v1h-1zM28 16h1v1h-1zM32 16h1v1h-1zM0 17h1v1h-1zM1 17h1v1h-1zM3 17h1v1h-1zM4 17h1v1h-1zM10 17h1v1h-1zM12 17h1v1h-1zM13 17h1v1h-1zM17 17h1v1h-1zM19 17h1v1h-1zM20 17h1v1h-1zM23 17h1v1h-1zM25 17h1v1h-1zM26 17h1v1h-1zM27 17h1v1h-1zM29 17h1v1h-1zM30 17h1v1h-1zM32 17h1v1h-1zM0 18h1v1h-1zM1 18h1v1h-1zM6 18h1v1h-1zM7 18h1v1h-1zM10 18h1v1h-1zM11 18h1v1h-1zM12 18h1v1h-1zM14 18h1v1h-1zM15 18h1v1h-1zM17 18h1v1h-1zM22 18h1v1h-1zM25 18h1v1h-1zM26 18h1v1h-1zM27 18h1v1h-1zM28 18h1v1h-1zM30 18h1v1h-1zM31 18h1v1h-1zM5 19h1v1h-1zM8 19h1v1h-1zM9 19h1v1h-1zM17 19h1v1h-1zM18 19h1v1h-1zM19 19h1v1h-1zM20 19h1v1h-1zM23 19h1v1h-1zM25 19h1v1h-1zM26 19h1v1h-1zM27 19h1v1h-1zM28 19h1v1h-1zM29 19h1v1h-1zM30 19h1v1h-1zM0 20h1v1h-1zM2 20h1v1h-1zM3 20h1v1h-1zM4 20h1v1h-1zM5 20h1v1h-1zM6 20h1v1h-1zM10 20h1v1h-1zM12 20h1v1h-1zM14 20h1v1h-1zM15 20h1v1h-1zM16 20h1v1h-1zM19 20h1v1h-1zM20 20h1v1h-1zM21 20h1v1h-1zM22 20h1v1h-1zM24 20h1v1h-1zM25 20h1v1h-1zM27 20h1v1h-1zM28 20h1v1h-1zM29 20h1v1h-1zM0 21h1v1h-1zM1 21h1v1h-1zM2 21h1v1h-1zM3 21h1v1h-1zM4 21h1v1h-1zM7 21h1v1h-1zM8 21h1v1h-1zM9 21h1v1h-1zM10 21h1v1h-1zM11 21h1v1h-1zM13 21h1v1h-1zM14 21h1v1h-1zM15 21h1v1h-1zM18 21h1v1h-1zM23 21h1v1h-1zM26 21h1v1h-1zM32 21h1v1h-1zM0 22h1v1h-1zM2 22h1v1h-1zM4 22h1v1h-1zM5 22h1v1h-1zM6 22h1v1h-1zM9 22h1v1h-1zM10 22h1v1h-1zM11 22h1v1h-1zM13 22h1v1h-1zM15 22h1v1h-1zM16 22h1v1h-1zM20 22h1v1h-1zM21 22h1v1h-1zM22 22h1v1h-1zM25 22h1v1h-1zM29 22h1v1h-1zM31 22h1v1h-1zM0 23h1v1h-1zM2 23h1v1h-1zM9 23h1v1h-1zM11 23h1v1h-1zM12 23h1v1h-1zM13 23h1v1h-1zM15 23h1v1h-1zM18 23h1v1h-1zM21 23h1v1h-1zM23 23h1v1h-1zM26 23h1v1h-1zM30 23h1v1h-1zM0 24h1v1h-1zM2 24h1v1h-1zM3 24h1v1h-1zM5 24h1v1h-1zM6 24h1v1h-1zM8 24h1v1h-1zM9 24h1v1h-1zM10 24h1v1h-1zM11 24h1v1h-1zM12 24h1v1h-1zM14 24h1v1h-1zM15 24h1v1h-1zM17 24h1v1h-1zM22 24h1v1h-1zM23 24h1v1h-1zM24 24h1v1h-1zM25 24h1v1h-1zM26 24h1v1h-1zM27 24h1v1h-1zM28 24h1v1h-1zM31 24h1v1h-1zM32 24h1v1h-1zM8 25h1v1h-1zM9 25h1v1h-1zM11 25h1v1h-1zM12 25h1v1h-1zM16 25h1v1h-1zM18 25h1v1h-1zM19 25h1v1h-1zM20 25h1v1h-1zM21 25h1v1h-1zM24 25h1v1h-1zM28 25h1v1h-1zM30 25h1v1h-1zM31 25h1v1h-1zM32 25h1v1h-1zM0 26h1v1h-1zM1 26h1v1h-1zM2 26h1v1h-1zM3 26h1v1h-1zM4 26h1v1h-1zM5 26h1v1h-1zM6 26h1v1h-1zM10 26h1v1h-1zM12 26h1v1h-1zM15 26h1v1h-1zM16 26h1v1h-1zM18 26h1v1h-1zM20 26h1v1h-1zM21 26h1v1h-1zM23 26h1v1h-1zM24 26h1v1h-1zM26 26h1v1h-1zM28 26h1v1h-1zM30 26h1v1h-1zM31 26h1v1h-1zM0 27h1v1h-1zM6 27h1v1h-1zM8 27h1v1h-1zM9 27h1v1h-1zM10 27h1v1h-1zM12 27h1v1h-1zM13 27h1v1h-1zM15 27h1v1h-1zM16 27h1v1h-1zM21 27h1v1h-1zM22 27h1v1h-1zM23 27h1v1h-1zM24 27h1v1h-1zM28 27h1v1h-1zM29 27h1v1h-1zM30 27h1v1h-1zM31 27h1v1h-1zM32 27h1v1h-1zM0 28h1v1h-1zM2 28h1v1h-1zM3 28h1v1h-1zM4 28h1v1h-1zM6 28h1v1h-1zM8 28h1v1h-1zM9 28h1v1h-1zM13 28h1v1h-1zM15 28h1v1h-1zM18 28h1v1h-1zM21 28h1v1h-1zM24 28h1v1h-1zM25 28h1v1h-1zM26 28h1v1h-1zM27 28h1v1h-1zM28 28h1v1h-1zM29 28h1v1h-1zM31 28h1v1h-1zM32 28h1v1h-1zM0 29h1v1h-1zM2 29h1v1h-1zM3 29h1v1h-1zM4 29h1v1h-1zM6 29h1v1h-1zM8 29h1v1h-1zM11 29h1v1h-1zM13 29h1v1h-1zM15 29h1v1h-1zM16 29h1v1h-1zM17 29h1v1h-1zM20 29h1v1h-1zM21 29h1v1h-1zM22 29h1v1h-1zM23 29h1v1h-1zM24 29h1v1h-1zM25 29h1v1h-1zM28 29h1v1h-1zM29 29h1v1h-1zM32 29h1v1h-1zM0 30h1v1h-1zM2 30h1v1h-1zM3 30h1v1h-1zM4 30h1v1h-1zM6 30h1v1h-1zM8 30h1v1h-1zM10 30h1v1h-1zM11 30h1v1h-1zM18 30h1v1h-1zM19 30h1v1h-1zM23 30h1v1h-1zM24 30h1v1h-1zM26 30h1v1h-1zM27 30h1v1h-1zM29 30h1v1h-1zM30 30h1v1h-1zM0 31h1v1h-1zM6 31h1v1h-1zM14 31h1v1h-1zM16 31h1v1h-1zM18 31h1v1h-1zM19 31h1v1h-1zM20 31h1v1h-1zM21 31h1v1h-1zM26 31h1v1h-1zM28 31h1v1h-1zM29 31h1v1h-1zM30 31h1v1h-1zM0 32h1v1h-1zM1 32h1v1h-1zM2 32h1v1h-1zM3 32h1v1h-1zM4 32h1v1h-1zM5 32h1v1h-1zM6 32h1v1h-1zM8 32h1v1h-1zM10 32h1v1h-1zM13 32h1v1h-1zM16 32h1v1h-1zM17 32h1v1h-1zM19 32h1v1h-1zM22 32h1v1h-1zM23 32h1v1h-1zM24 32h1v1h-1zM26 32h1v1h-1zM27 32h1v1h-1zM31 32h1v1h-1z"/></svg></div>
+        <div class="wn-foot">
+          <button class="wn-go" id="share-go">Share link…</button>
+          <button class="wn-alt" id="share-copy">Copy link</button>
+          <p class="sheet-note">When friends open it, the app shows them how to add it to their Home Screen.</p>
+        </div>
+      </div>
+    </div>
+    <div class="wn-scrim" id="inst" hidden>
+      <div class="wn sheet" role="dialog" aria-modal="true" aria-labelledby="inst-title">
+        <div class="wn-grab"></div>
+        <div class="wn-top"><img class="appicon" src="apple-touch-icon.png?v=2" alt=""><h2 id="inst-title">Add <span>Pick ’Em</span><br>to your Home Screen</h2><p id="inst-sub"></p></div>
+        <div class="wn-list" id="inst-body"></div>
+        <div class="wn-foot" id="inst-foot"></div>
+      </div>
+    </div>
     <div class="wn-scrim" id="wn" hidden>
       <div class="wn" role="dialog" aria-modal="true" aria-labelledby="wn-title">
         <div class="wn-grab"></div>
@@ -457,6 +496,7 @@
       <button data-section="ou"><span class="mi">📊</span>Over/Unders</button>
       <button data-section="history"><span class="mi">📜</span>History</button>
       <button data-whatsnew><span class="mi">✨</span>What’s new</button>
+      <button data-share><span class="mi">📲</span>Share App</button>
       <button class="darkrow" id="dark-toggle" role="switch" aria-checked="false"><span class="mi">🌙</span>Dark mode<span class="sw"></span></button>
       <div class="menu-foot"><span id="menu-who"></span><button class="linkbtn" id="menu-signout">Sign out</button></div>
     </nav>
@@ -1435,6 +1475,7 @@
     // Add new entries at the top with the next id. Each phone remembers the newest id it has seen
     // and shows anything newer once, after sign-in. Everything is also in the menu under "What's new".
     const WHATS_NEW = [
+      { id: 7, ic: 'share', title: 'Share the app', text: 'Invite friends from the menu with a link or a QR code. New phones get a quick guide to add Pick ’Em to their Home Screen.' },
       { id: 6, ic: 'search', title: 'Preview before you pick', text: 'Upcoming games show ESPN’s spread and win probability. Tap Preview for injuries, weather, recent form and season stats.' },
       { id: 5, ic: 'moon', title: 'Dark mode', text: 'Night-game green. Turn it on from the menu.' },
       { id: 4, ic: 'post', title: 'Your week, live', text: 'Your record card now drives down the field: wins in gold, live games striped, and the ball sits at your expected wins.' },
@@ -1442,7 +1483,7 @@
       { id: 2, ic: 'live', title: 'Live scores & game stats', text: 'Scores, down & distance and the last play update every 20 seconds. Tap Game stats for QBs, leaders, scoring plays and more.' },
       { id: 1, ic: 'palette', title: 'Team colors', text: 'Your pick lights up in its team’s colors, with logos that stay easy to see.' },
     ];
-    const WN_ICONS = {"search": "<circle cx='11' cy='11' r='6.5'/><path d='M20 20l-4.2-4.2'/>", "moon": "<path d='M19.5 14.2A7.5 7.5 0 0 1 9.8 4.5a7.5 7.5 0 1 0 9.7 9.7z'/>", "post": "<path d='M6 3.5V11h12V3.5'/><path d='M12 11v9.5'/><path d='M8 20.5h8'/>", "chart": "<path d='M3.5 18.5h17'/><path d='M5 15l4.5-4.5 3.5 3 6-7'/><path d='M15.5 6.5H19V10'/>", "live": "<circle cx='12' cy='12' r='2.2' fill='currentColor' stroke='none'/><path d='M15.8 8.2a5.4 5.4 0 0 1 0 7.6M8.2 15.8a5.4 5.4 0 0 1 0-7.6M18.7 5.3a9.5 9.5 0 0 1 0 13.4M5.3 18.7a9.5 9.5 0 0 1 0-13.4'/>", "palette": "<path d='M12 3.5a8.5 8.5 0 1 0 0 17c1 0 1.5-.7 1.5-1.4 0-.9-.8-1.3-.8-2.1 0-.9.7-1.5 1.7-1.5h2.1a4 4 0 0 0 4-4c0-4.4-3.8-8-8.5-8z'/><circle cx='7.8' cy='11' r='1' fill='currentColor' stroke='none'/><circle cx='10.5' cy='7.3' r='1' fill='currentColor' stroke='none'/><circle cx='15' cy='7.8' r='1' fill='currentColor' stroke='none'/>"};
+    const WN_ICONS = {"search": "<circle cx='11' cy='11' r='6.5'/><path d='M20 20l-4.2-4.2'/>", "moon": "<path d='M19.5 14.2A7.5 7.5 0 0 1 9.8 4.5a7.5 7.5 0 1 0 9.7 9.7z'/>", "post": "<path d='M6 3.5V11h12V3.5'/><path d='M12 11v9.5'/><path d='M8 20.5h8'/>", "chart": "<path d='M3.5 18.5h17'/><path d='M5 15l4.5-4.5 3.5 3 6-7'/><path d='M15.5 6.5H19V10'/>", "live": "<circle cx='12' cy='12' r='2.2' fill='currentColor' stroke='none'/><path d='M15.8 8.2a5.4 5.4 0 0 1 0 7.6M8.2 15.8a5.4 5.4 0 0 1 0-7.6M18.7 5.3a9.5 9.5 0 0 1 0 13.4M5.3 18.7a9.5 9.5 0 0 1 0-13.4'/>", "palette": "<path d='M12 3.5a8.5 8.5 0 1 0 0 17c1 0 1.5-.7 1.5-1.4 0-.9-.8-1.3-.8-2.1 0-.9.7-1.5 1.7-1.5h2.1a4 4 0 0 0 4-4c0-4.4-3.8-8-8.5-8z'/><circle cx='7.8' cy='11' r='1' fill='currentColor' stroke='none'/><circle cx='10.5' cy='7.3' r='1' fill='currentColor' stroke='none'/><circle cx='15' cy='7.8' r='1' fill='currentColor' stroke='none'/>", "share": "<path d='M12 3.5v11'/><path d='M8.5 7 12 3.5 15.5 7'/><path d='M8 10.5H6.5a1.5 1.5 0 0 0-1.5 1.5v7a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16'/>"};
     function showWhatsNew(all) {
       const seen = +localStorage.getItem('pe:seen') || 0;
       const items = all ? WHATS_NEW : WHATS_NEW.filter((x) => x.id > seen);
@@ -1458,6 +1499,97 @@
     $('wn-go').onclick = closeWhatsNew;
     $('wn').onclick = (e) => { if (e.target === $('wn')) closeWhatsNew(); };
     document.querySelector('.menu button[data-whatsnew]').onclick = () => { setMenu(false); showWhatsNew(true); };
+
+    // ---------------- Share App + installing to the Home Screen ----------------
+    const APP_URL = 'https://vegasgelband.github.io/pick-em/?join';
+    const SVG = (d) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+    const IC = {
+      share: '<path d="M12 3.5v11"/><path d="M8.5 7 12 3.5 15.5 7"/><path d="M8 10.5H6.5a1.5 1.5 0 0 0-1.5 1.5v7a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16"/>',
+      add: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>',
+      dots: '<circle cx="6" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18" cy="12" r="1.3" fill="currentColor"/>',
+      tap: '<path d="M9 11V6a1.5 1.5 0 0 1 3 0v4.5"/><path d="M12 10.5V9a1.5 1.5 0 0 1 3 0v2"/><path d="M15 11a1.5 1.5 0 0 1 3 0v3.5a6 6 0 0 1-6 6h-.6a6 6 0 0 1-4.6-2.2L4.5 15.5a1.5 1.5 0 0 1 2.3-2L9 15.5"/>',
+      safari: '<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+      link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    };
+    const ua = navigator.userAgent;
+    const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isIOSOther = isIOS && /CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|FBAN|FBAV|Instagram|Line\/|Snapchat|Twitter/.test(ua);
+    const isPhone = isIOS || /Android/.test(ua);
+    const installed = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    let installEvt = null;
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; showInstallBar(); });
+    window.addEventListener('appinstalled', () => { installEvt = null; $('instbar').hidden = true; closeSheet('inst'); });
+
+    function openSheet(id) { $(id).hidden = false; }
+    function closeSheet(id) { $(id).hidden = true; }
+    ['share', 'inst'].forEach((id) => { $(id).addEventListener('click', (e) => { if (e.target === $(id)) closeSheet(id); }); });
+
+    function openShare() {
+      $('share-go').hidden = !navigator.share;
+      openSheet('share');
+    }
+    $('share-go').onclick = async () => {
+      try { await navigator.share({ title: "Pick ’Em", text: 'Join our NFL pick ’em 🏈', url: APP_URL }); closeSheet('share'); } catch (e) { /* cancelled */ }
+    };
+    $('share-copy').onclick = async () => {
+      try { await navigator.clipboard.writeText(APP_URL); }
+      catch (e) { const t = document.createElement('textarea'); t.value = APP_URL; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+      $('share-copy').textContent = 'Copied ✓';
+      setTimeout(() => ($('share-copy').textContent = 'Copy link'), 2000);
+    };
+    document.querySelector('.menu button[data-share]').onclick = () => { setMenu(false); openShare(); };
+
+    function step(i, icon, html) { return '<div class="step" style="animation-delay:' + (150 + i * 70) + 'ms"><span class="n">' + SVG(IC[icon]) + '</span><div>' + html + '</div></div>'; }
+    const kbd = (icon, label) => '<span class="kbd">' + (icon ? SVG(IC[icon]) : '') + label + '</span>';
+
+    function openInstall() {
+      let body = '', foot = '', sub = 'One-time setup. It opens full screen like a real app.';
+      if (installEvt) {
+        sub = 'One tap and it lives on your Home Screen like a real app.';
+        foot = '<button class="wn-go" id="inst-go">Install Pick ’Em</button><button class="wn-alt" data-close>Not now</button>';
+      } else if (isIOSOther) {
+        sub = 'iPhone only lets Safari add apps to the Home Screen.';
+        body = step(0, 'link', 'Tap <b>Copy link</b> below.') + step(1, 'safari', 'Open <b>Safari</b> and paste it in the address bar.') +
+          step(2, 'add', 'Then tap ' + kbd('share', 'Share') + ' and ' + kbd('add', 'Add to Home Screen') + '.');
+        foot = '<button class="wn-go" id="inst-copy">Copy link</button><button class="wn-alt" data-close>Not now</button>';
+      } else if (isIOS) {
+        body = step(0, 'share', 'Tap ' + kbd('share', 'Share') + ' in Safari’s toolbar. If you don’t see it, tap ' + kbd('dots', '') + ' first.') +
+          step(1, 'add', 'Scroll down and tap ' + kbd('add', 'Add to Home Screen') + '.') +
+          step(2, 'tap', 'Tap <b>Add</b>, then open Pick ’Em from your Home Screen and sign in.');
+        foot = '<button class="wn-go" data-close>Got it</button>';
+      } else if (/Android/.test(ua)) {
+        body = step(0, 'dots', 'Tap ' + kbd('dots', '') + ' in Chrome’s top corner.') + step(1, 'add', 'Tap ' + kbd('add', 'Install app') + ' or <b>Add to Home screen</b>.') +
+          step(2, 'tap', 'Open Pick ’Em from your Home Screen and sign in.');
+        foot = '<button class="wn-go" data-close>Got it</button>';
+      } else {
+        sub = 'Scan this with your phone’s camera to open it there.';
+        body = '<div class="qrbox" style="margin:0 auto 10px">' + document.querySelector('#share .qrbox').innerHTML + '</div>';
+        foot = '<button class="wn-go" data-close>Done</button>';
+      }
+      $('inst-sub').textContent = sub;
+      $('inst-body').innerHTML = body;
+      $('inst-foot').innerHTML = foot;
+      $('inst-body').hidden = !body;
+      openSheet('inst');
+      const go = $('inst-go');
+      if (go) go.onclick = async () => { installEvt.prompt(); const r = await installEvt.userChoice; if (r.outcome === 'accepted') closeSheet('inst'); };
+      const cp = $('inst-copy');
+      if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(APP_URL); cp.textContent = 'Copied ✓'; } catch (e) {} };
+      $('inst-foot').querySelectorAll('[data-close]').forEach((b) => (b.onclick = () => closeSheet('inst')));
+    }
+
+    // A small "Get the app" bar for phones that haven't added it yet. "✕" hides it for two weeks.
+    function showInstallBar() {
+      const snoozed = Date.now() < (+localStorage.getItem('pe:instSnooze') || 0);
+      $('instbar').hidden = installed() || snoozed || !(isPhone || installEvt);
+    }
+    $('instbar').onclick = (e) => {
+      if (e.target.id === 'instbar-x') { localStorage.setItem('pe:instSnooze', String(Date.now() + 14 * 864e5)); $('instbar').hidden = true; return; }
+      openInstall();
+    };
+    showInstallBar();
+    // Opened from a shared link: go straight to the how-to.
+    if (/[?&]join\b/.test(location.search) && !installed() && isPhone) setTimeout(openInstall, 600);
 
     // Keep scores and pick counts fresh while the page is open.
     setInterval(() => { if (!document.hidden && state.data && !Object.values(state.saving).some(Boolean)) load(true); }, 60000);
