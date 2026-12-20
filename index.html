@@ -106,19 +106,51 @@
       display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
     }
     /* Live "this week" strip inside the record card. */
-    .mw { flex-basis: 100%; margin-top: 2px; padding-top: 10px; border-top: 1px solid var(--line); }
+    .mw { flex-basis: 100%; min-width: 0; margin-top: 2px; padding-top: 10px; border-top: 1px solid var(--line); }
     .mw-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
     .mw-t { font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
     .mw-x { font-size: 13px; font-weight: 700; color: var(--muted); }
     .mw-x b { color: var(--gold); font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
-    .mw-dots { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 18px)); gap: 4px; margin: 8px 0 7px; }
-    .mw-dots i { width: 100%; aspect-ratio: 1; border-radius: 50%; display: block; background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.35); }
-    .mw-dots i.w { background: var(--good); box-shadow: none; }
-    .mw-dots i.l { background: var(--bad); box-shadow: none; }
-    .mw-dots i.m { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.25); opacity: .6; }
-    .mw-dots i.live { box-shadow: 0 0 0 2px #fff; background: conic-gradient(var(--good) calc(var(--p) * 1%), var(--bad) 0); animation: blink 1.6s infinite; }
-    .mw-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; font-weight: 600; color: var(--muted); }
-    .mw-legend b { color: #fff; font-weight: 800; }
+    .mw-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .mw-chips .c { font-size: 12px; font-weight: 800; padding: 5px 9px; border-radius: 999px; background: rgba(255,255,255,.14); }
+    .mw-chips .c.w { background: rgba(93,255,155,.22); } .mw-chips .c.l { background: rgba(255,107,107,.22); }
+    .mw-chips .c.live { background: #e5383b; animation: blink 1.6s infinite; }
+    /* Option A */
+    .mwA-head { display: flex; justify-content: space-between; align-items: center; }
+    .mwA-rec { font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .board { background: #0d1f14; border-radius: 12px; padding: 6px 14px 5px; text-align: center; box-shadow: inset 0 0 0 2px rgba(255,255,255,.12), 0 4px 0 rgba(0,0,0,.25); }
+    .led { font: 900 30px/1 'Courier New', ui-monospace, monospace; color: var(--gold); letter-spacing: .04em; text-shadow: 0 0 8px rgba(255,210,63,.7), 0 0 18px rgba(255,210,63,.35); }
+    .bl { font-size: 9px; font-weight: 800; color: rgba(255,255,255,.7); text-transform: uppercase; letter-spacing: .12em; margin-top: 3px; }
+    .rail { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+    .tile { position: relative; aspect-ratio: 1; border-radius: 12px; padding: 3px; background: rgba(255,255,255,.12); }
+    .tile .in { width: 100%; height: 100%; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.9); }
+    .tile img { width: 78%; height: 78%; object-fit: contain; }
+    .tile .ab { font-size: 11px; font-weight: 900; color: #335; }
+    .tile.win { background: var(--good); } .tile.win::after, .tile.loss::after { position: absolute; top: -5px; right: -5px; width: 16px; height: 16px; border-radius: 50%; font-size: 10px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+    .tile.win::after { content: '✓'; background: #fff; color: #0a7a35; }
+    .tile.loss { background: var(--bad); } .tile.loss img { filter: grayscale(1); opacity: .45; }
+    .tile.loss::after { content: '✗'; background: #fff; color: #c22; }
+    .tile.todo .in, .tile.none .in, .tile.tie .in { background: rgba(255,255,255,.22); } .tile.todo img { opacity: .6; }
+    .tile.miss .in { background: transparent; border: 2px dashed rgba(255,255,255,.35); } .tile.miss .ab, .tile.none .ab { color: rgba(255,255,255,.7); }
+    .tile.live { background: conic-gradient(var(--gold) calc(var(--p) * 1%), rgba(255,255,255,.18) 0); animation: glow 1.6s infinite; }
+    .tile.live em { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); font: 900 9px Inter, sans-serif; font-style: normal; background: #e5383b; color: #fff; padding: 1px 4px; border-radius: 6px; white-space: nowrap; }
+    @keyframes glow { 50% { box-shadow: 0 0 12px rgba(255,210,63,.8); } }
+    /* Option B */
+    .mwB-head { display: flex; justify-content: space-between; align-items: baseline; }
+    .mwB-x { font-size: 13px; font-weight: 700; color: var(--muted); }
+    .mwB-x b { font-family: Fraunces, Georgia, serif; font-size: 28px; color: var(--gold); text-shadow: 0 2px 0 rgba(0,0,0,.2); }
+    .field { position: relative; height: 46px; margin: 26px 24px 0 0; border-radius: 10px; overflow: visible;
+      background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--n) - 2px), rgba(255,255,255,.35) calc(100% / var(--n) - 2px) calc(100% / var(--n))),
+        repeating-linear-gradient(90deg, #1c8f4a 0 calc(200% / var(--n)), #22a356 calc(200% / var(--n)) calc(400% / var(--n)));
+      box-shadow: inset 0 0 0 2px rgba(255,255,255,.55), 0 4px 0 rgba(0,0,0,.2); }
+    .field .ez { position: absolute; right: -24px; top: 0; bottom: 0; width: 24px; border-radius: 0 10px 10px 0; background: repeating-linear-gradient(45deg, var(--gold) 0 6px, #e8b923 6px 12px); box-shadow: inset 0 0 0 2px rgba(255,255,255,.55); }
+    .field i { position: absolute; top: 8px; bottom: 8px; border-radius: 4px; transition: all .9s cubic-bezier(.3,1.3,.5,1); }
+    .field .won { left: 0; background: var(--gold); box-shadow: 0 0 10px rgba(255,210,63,.6); }
+    .field .maybe { background: repeating-linear-gradient(45deg, rgba(255,210,63,.85) 0 5px, rgba(255,210,63,.25) 5px 10px); }
+    .field .ball { position: absolute; top: 50%; font-size: 26px; transform: translate(-50%, -50%) rotate(-25deg); transition: left .9s cubic-bezier(.3,1.3,.5,1); filter: drop-shadow(0 3px 2px rgba(0,0,0,.35)); }
+    .field .post { position: absolute; top: -8px; bottom: -8px; width: 3px; margin-left: -1.5px; background: #fff; border-radius: 2px; }
+    .field .post b { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 900; white-space: nowrap; background: #fff; color: var(--deep); padding: 1px 5px; border-radius: 6px; margin-bottom: 2px; }
+    .ticks { display: flex; justify-content: space-between; font-size: 10px; font-weight: 800; color: var(--muted); margin: 4px 24px 0 0; }
     .me .place { width: 48px; height: 48px; border-radius: 50%; background: #fff; color: var(--deep); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 17px; flex: none; }
     .me .place.top { background: var(--gold); color: var(--gold-ink); }
     .me .rec { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
@@ -750,40 +782,72 @@
 
     // "This week" in the record card: finished picks, games still going (with the chance your
     // pick wins from ESPN's live win probability), and expected wins = finished wins + those chances.
+    function myWeek() {
+      const d = state.data;
+      const games = d.games.map(withLive);
+      const out = { items: [], w: 0, l: 0, live: 0, todo: 0, missed: 0, xw: 0, liveX: 0, n: games.length, started: games.some((g) => g.st !== 'pre') };
+      games.forEach((g) => {
+        const my = (d.picks[g.id] || {})[d.me];
+        const team = my === g.a.ab ? g.a : my === g.h.ab ? g.h : null;
+        const it = { g, my, logo: team && https(team.logo), kind: 'todo', p: null };
+        if (!my) it.kind = started(g) ? 'miss' : 'none';
+        else if (g.st === 'post' && g.w) it.kind = g.w === 'TIE' ? 'tie' : g.w === my ? 'w' : 'l';
+        else if (g.st === 'in') { it.kind = 'live'; it.p = g.wph == null ? .5 : (my === g.h.ab ? g.wph : 1 - g.wph); }
+        if (it.kind === 'w') { out.w++; out.xw++; }
+        if (it.kind === 'l') out.l++;
+        if (it.kind === 'live') { out.live++; out.xw += it.p; out.liveX += it.p; }
+        if (it.kind === 'todo' || it.kind === 'none') out.todo++;
+        if (it.kind === 'miss') out.missed++;
+        out.items.push(it);
+      });
+      return out;
+    }
+
     function renderMyWeek() {
       const d = state.data, el = $('mw');
       if (!el || !d) return;
-      const games = d.games.map(withLive);
-      if (!games.some((g) => g.st !== 'pre')) { el.hidden = true; return; }
-      let w = 0, l = 0, live = 0, todo = 0, missed = 0, xw = 0, liveChance = 0;
-      const dots = games.map((g) => {
-        const my = (d.picks[g.id] || {})[d.me];
-        if (!my) {
-          if (started(g)) { missed++; return '<i class="m" title="Missed"></i>'; }
-          return '<i title="Not picked yet"></i>';
-        }
-        if (g.st === 'post' && g.w) {
-          if (g.w === 'TIE') return '<i title="Tie"></i>';
-          if (g.w === my) { w++; xw++; return '<i class="w" title="Right"></i>'; }
-          l++; return '<i class="l" title="Wrong"></i>';
-        }
-        if (g.st === 'in') {
-          live++;
-          let p = g.wph == null ? .5 : (my === g.h.ab ? g.wph : 1 - g.wph);
-          xw += p; liveChance += p;
-          return '<i class="live" style="--p:' + Math.round(p * 100) + '" title="Live: ' + Math.round(p * 100) + '% to win"></i>';
-        }
-        todo++;
-        return '<i title="Not started"></i>';
-      });
-      const bits = ['<span><b>' + w + '–' + l + '</b> final</span>'];
-      if (live) bits.push('<span><b>' + live + '</b> live</span>');
-      if (todo) bits.push('<span><b>' + todo + '</b> to play</span>');
-      if (missed) bits.push('<span><b>' + missed + '</b> missed</span>');
+      const m = myWeek();
+      if (!m.started) { el.hidden = true; return; }
       el.hidden = false;
-      patch(el, '<div class="mw-top"><span class="mw-t">This week</span>' +
-        (live ? '<span class="mw-x">Expected <b>' + xw.toFixed(1) + '</b> wins' + (todo ? ' so far' : '') + '</span>' : '<span class="mw-x"><b>' + w + '</b> win' + (w === 1 ? '' : 's') + (todo ? ' so far' : '') + '</span>') + '</div>' +
-        '<div class="mw-dots" style="--n:' + dots.length + '">' + dots.join('') + '</div><div class="mw-legend">' + bits.join('') + '</div>');
+      patch(el, (window.MW_STYLE === 'B' ? myWeekDrive : myWeekRail)(m));
+    }
+
+    function mwChips(m) {
+      const c = ['<span class="c w">✅ ' + m.w + ' right</span>', '<span class="c l">❌ ' + m.l + ' wrong</span>'];
+      if (m.live) c.push('<span class="c live">🔴 ' + m.live + ' live</span>');
+      if (m.todo) c.push('<span class="c">⏳ ' + m.todo + ' to play</span>');
+      if (m.missed) c.push('<span class="c">😴 ' + m.missed + ' missed</span>');
+      return '<div class="mw-chips">' + c.join('') + '</div>';
+    }
+
+    // Option A: a stadium scoreboard number plus a rail of the logos you picked.
+    function myWeekRail(m) {
+      const tiles = m.items.map((it) => {
+        const img = it.logo ? '<img src="' + esc(it.logo) + '" alt="' + esc(it.my) + '">' : '<span class="ab">' + esc(it.my || '—') + '</span>';
+        if (it.kind === 'live') {
+          const pc = Math.round(it.p * 100);
+          return '<div class="tile live" style="--p:' + pc + '" title="' + esc(it.my) + ' live, ' + pc + '% to win"><div class="in">' + img + '</div><em>' + pc + '%</em></div>';
+        }
+        const cls = { w: 'win', l: 'loss', tie: 'tie', miss: 'miss', none: 'none', todo: 'todo' }[it.kind];
+        return '<div class="tile ' + cls + '"><div class="in">' + (it.kind === 'miss' ? '<span class="ab">—</span>' : it.kind === 'none' ? '<span class="ab">?</span>' : img) + '</div></div>';
+      }).join('');
+      return '<div class="mwA"><div class="mwA-head"><div><div class="mw-t">This week</div><div class="mwA-rec">' + m.w + '–' + m.l + '</div></div>' +
+        '<div class="board"><div class="led">' + (m.live ? m.xw.toFixed(1) : m.w) + '</div><div class="bl">' + (m.live ? 'Expected wins' : 'Wins') + '</div></div></div>' +
+        '<div class="rail">' + tiles + '</div>' + mwChips(m) + '</div>';
+    }
+
+    // Option B: your week as a drive down the field. Locked wins in gold, live chances hatched,
+    // the football sits at your expected wins and the goal post marks your best case.
+    function myWeekDrive(m) {
+      const pct = (x) => (100 * x / Math.max(1, m.n)).toFixed(2) + '%';
+      const best = m.w + m.live + m.todo;
+      return '<div class="mwB"><div class="mwB-head"><span class="mw-t">This week</span><span class="mwB-x">' +
+        (m.live ? 'Projected <b>' + m.xw.toFixed(1) + '</b>' : '<b>' + m.w + '</b> win' + (m.w === 1 ? '' : 's')) + ' <small>of ' + m.n + '</small></span></div>' +
+        '<div class="field" style="--n:' + m.n + '"><div class="ez"></div>' +
+        '<i class="won" style="width:' + pct(m.w) + '"></i><i class="maybe" style="left:' + pct(m.w) + ';width:' + pct(m.liveX) + '"></i>' +
+        '<span class="post" style="left:' + pct(best) + '"><b>Best ' + best + '</b></span>' +
+        '<span class="ball" style="left:' + pct(m.xw) + '">🏈</span></div>' +
+        '<div class="ticks"><span>0</span><span>' + Math.round(m.n / 2) + '</span><span>' + m.n + '</span></div>' + mwChips(m) + '</div>';
     }
 
     function situHtml(g) {
