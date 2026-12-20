@@ -148,10 +148,11 @@
     .team .nm { font-weight: 800; font-size: 16px; line-height: 1.1; text-align: center; }
     .team .rc { font-size: 12px; color: #4f6b5a; font-weight: 600; }
     .team .sc { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; }
-    .team.mine { background: var(--tc); color: #fff; border-color: #fff; box-shadow: 0 0 0 3px var(--gold), 0 6px 18px rgba(0,0,0,.3); }
-    .team.mine .rc { color: rgba(255,255,255,.85); }
+    .team.mine { background: var(--tc); color: var(--ti, #fff); border-color: #fff; box-shadow: 0 0 0 3px var(--gold), 0 6px 18px rgba(0,0,0,.3); }
+    .team.mine .rc { color: inherit; opacity: .85; }
     /* White badge behind the logo on a picked card, so same-color logos (Rams, Titans, Bears, Giants…) stay visible. */
-    .team.mine img { background: #fff; border-radius: 50%; padding: 5px; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+    /* Thin white outline keeps any logo readable on its team color. */
+    .team.mine img { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 2px 3px rgba(0,0,0,.3)); }
     .team.mine::after {
       content: '✓'; position: absolute; top: -10px; right: -8px; width: 28px; height: 28px; border-radius: 50%;
       background: var(--gold); color: var(--gold-ink); font-weight: 900; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,.3);
@@ -531,13 +532,16 @@
       const lockAt = Date.parse(g.t) + 10 * 60 * 1000;
       const right = locked ? '🔒 Locked' : Date.now() >= Date.parse(g.t) ? '⏳ Locks at ' + new Date(lockAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
 
+      // Teams whose logo blends into their main color get their other team color as the picked fill.
+      const PICK_STYLE = { LAR: { bg: '#FFD100', ink: '#003594' }, NYG: { bg: '#A71930', ink: '#fff' }, CHI: { bg: '#C83803', ink: '#fff' }, IND: { bg: '#A2AAAD', ink: '#002C5F' } };
       const teamBtn = (s) => {
         const cls = ['team'];
         if (my === s.ab) { cls.push('mine'); if (g.w && g.w !== 'TIE') cls.push(g.w === s.ab ? 'right' : 'wrong'); }
         if (g.w && g.w !== s.ab && g.w !== 'TIE') cls.push('lost');
         if (state.popped === g.id + s.ab) cls.push('pop');
-        const tc = s.color && s.color !== '#000000' && s.color !== '#ffffff' ? s.color : '#1f7a45';
-        return '<button class="' + cls.join(' ') + '" style="--tc:' + esc(tc) + '" data-g="' + esc(g.id) + '" data-t="' + esc(s.ab) + '"' + (locked ? ' disabled' : '') +
+        const ps = PICK_STYLE[s.ab];
+        const tc = ps ? ps.bg : s.color && s.color !== '#000000' && s.color !== '#ffffff' ? s.color : '#1f7a45';
+        return '<button class="' + cls.join(' ') + '" style="--tc:' + esc(tc) + (ps ? ';--ti:' + ps.ink : '') + '" data-g="' + esc(g.id) + '" data-t="' + esc(s.ab) + '"' + (locked ? ' disabled' : '') +
           ' aria-pressed="' + (my === s.ab) + '">' +
           (s.logo ? '<img src="' + esc(s.logo) + '" alt="" loading="lazy">' : '') +
           '<span class="nm">' + esc(s.name) + '</span>' +
