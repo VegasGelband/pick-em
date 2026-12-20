@@ -59,6 +59,31 @@
     .darkrow[aria-checked="true"] .sw { background: var(--gold); }
     .darkrow[aria-checked="true"] .sw::after { transform: translateX(18px); }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    /* What's new: an iOS-style sheet */
+    .wn-scrim { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.4); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+      display: flex; align-items: flex-end; justify-content: center; animation: wnFade .3s ease; }
+    @keyframes wnFade { from { opacity: 0; } }
+    .wn { --wn-bg: #fbfdfb; --wn-ink: #0d1f14; --wn-sub: #5f6f65; --wn-accent: #12a150;
+      width: min(560px, 100%); max-height: 92vh; display: flex; flex-direction: column; background: var(--wn-bg); color: var(--wn-ink);
+      border-radius: 28px 28px 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,.25); animation: wnUp .5s cubic-bezier(.2,.9,.25,1);
+      padding-bottom: env(safe-area-inset-bottom); }
+    html.dark .wn { --wn-bg: #0e1c14; --wn-ink: #f1f7f3; --wn-sub: #93a69a; --wn-accent: #5dd68f; }
+    @keyframes wnUp { from { transform: translateY(100%); } }
+    .wn-grab { width: 38px; height: 5px; border-radius: 3px; background: rgba(127,127,127,.35); margin: 8px auto 0; flex: none; }
+    .wn-top { padding: 34px 32px 8px; text-align: center; }
+    .wn h2 { font: 800 32px/1.12 Inter, -apple-system, system-ui, sans-serif; letter-spacing: -.025em; margin: 0; }
+    .wn h2 span { color: var(--wn-accent); }
+    .wn-top p { margin: 10px 0 0; color: var(--wn-sub); font-size: 15px; font-weight: 500; }
+    .wn-list { overflow-y: auto; padding: 22px 32px 8px; -webkit-overflow-scrolling: touch; }
+    .wn-item { display: grid; grid-template-columns: 40px 1fr; gap: 18px; align-items: start; margin-bottom: 26px; animation: wnIn .55s cubic-bezier(.2,.9,.25,1) both; }
+    @keyframes wnIn { from { transform: translateY(14px); opacity: 0; } }
+    .wn-item svg { width: 34px; height: 34px; color: var(--wn-accent); margin-top: 2px; }
+    .wn-item b { display: block; font-size: 16px; font-weight: 700; letter-spacing: -.01em; margin-bottom: 3px; }
+    .wn-item span { color: var(--wn-sub); font-size: 15px; line-height: 1.42; }
+    .wn-foot { padding: 12px 24px 22px; flex: none; background: linear-gradient(180deg, transparent, var(--wn-bg) 30%); }
+    .wn-go { width: 100%; padding: 17px; border: 0; border-radius: 15px; background: var(--wn-accent); color: #fff; font: 700 17px Inter, -apple-system, sans-serif; cursor: pointer; transition: transform .1s ease, filter .1s ease; }
+    html.dark .wn-go { color: #062312; }
+    .wn-go:active { transform: scale(.98); filter: brightness(.92); }
     /* No double-tap zoom anywhere: taps on buttons register immediately. */
     html, body, button, a, select { touch-action: manipulation; }
     [hidden] { display: none !important; }
@@ -94,7 +119,7 @@
     .menu.open { transform: none; }
     .menu-head { font-family: Fraunces, Georgia, serif; font-weight: 800; font-size: 26px; margin: 0 6px 14px; }
     .menu-head span { color: var(--gold); }
-    .menu button[data-section] { display: flex; align-items: center; gap: 12px; text-align: left; border: 0; background: none; padding: 14px 12px; border-radius: 12px; font-size: 17px; font-weight: 700; cursor: pointer; }
+    .menu button[data-section], .menu button[data-whatsnew] { display: flex; align-items: center; gap: 12px; text-align: left; border: 0; background: none; padding: 14px 12px; border-radius: 12px; font-size: 17px; font-weight: 700; cursor: pointer; }
     .menu button[data-section][aria-current="true"] { background: #fff; color: var(--deep); }
     .menu .mi { font-size: 22px; width: 28px; text-align: center; }
     .menu-foot { margin-top: auto; padding: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
@@ -418,11 +443,20 @@
       <div id="view"></div>
     </section>
     <div class="scrim" id="scrim" hidden></div>
+    <div class="wn-scrim" id="wn" hidden>
+      <div class="wn" role="dialog" aria-modal="true" aria-labelledby="wn-title">
+        <div class="wn-grab"></div>
+        <div class="wn-top"><h2 id="wn-title">What’s New in<br><span>Pick ’Em</span></h2><p id="wn-sub"></p></div>
+        <div class="wn-list" id="wn-list"></div>
+        <div class="wn-foot"><button class="wn-go" id="wn-go">Continue</button></div>
+      </div>
+    </div>
     <nav class="menu" id="menu" aria-hidden="true">
       <div class="menu-head">Pick <span>’Em</span> 🏈</div>
       <button data-section="pickem"><span class="mi">🏈</span>Weekly Pick ’Em</button>
       <button data-section="ou"><span class="mi">📊</span>Over/Unders</button>
       <button data-section="history"><span class="mi">📜</span>History</button>
+      <button data-whatsnew><span class="mi">✨</span>What’s new</button>
       <button class="darkrow" id="dark-toggle" role="switch" aria-checked="false"><span class="mi">🌙</span>Dark mode<span class="sw"></span></button>
       <div class="menu-foot"><span id="menu-who"></span><button class="linkbtn" id="menu-signout">Sign out</button></div>
     </nav>
@@ -568,6 +602,7 @@
         state.data = out; state.type = out.type; state.week = out.week;
         if (out.type === out.current.type && out.week === out.current.week) localStorage.setItem('pe:data', JSON.stringify(out));
         render();
+        if (!state.wnShown) { state.wnShown = true; showWhatsNew(false); }
         pollLive(state.pgWeek !== out.type + '-' + out.week);
         state.pgWeek = out.type + '-' + out.week;
         loadPregame();
@@ -1395,6 +1430,34 @@
     $('dark-toggle').onclick = () => setDark(!document.documentElement.classList.contains('dark'));
 
     document.querySelectorAll('.seg button').forEach((b) => (b.onclick = () => { state.view = b.dataset.view; render(); }));
+
+    // ---------------- What's new ----------------
+    // Add new entries at the top with the next id. Each phone remembers the newest id it has seen
+    // and shows anything newer once, after sign-in. Everything is also in the menu under "What's new".
+    const WHATS_NEW = [
+      { id: 6, ic: 'search', title: 'Preview before you pick', text: 'Upcoming games show ESPN’s spread and win probability. Tap Preview for injuries, weather, recent form and season stats.' },
+      { id: 5, ic: 'moon', title: 'Dark mode', text: 'Night-game green. Turn it on from the menu.' },
+      { id: 4, ic: 'post', title: 'Your week, live', text: 'Your record card now drives down the field: wins in gold, live games striped, and the ball sits at your expected wins.' },
+      { id: 3, ic: 'chart', title: 'Live win probability', text: 'Every live game shows each team’s chances, with a line of how they’ve swung.' },
+      { id: 2, ic: 'live', title: 'Live scores & game stats', text: 'Scores, down & distance and the last play update every 20 seconds. Tap Game stats for QBs, leaders, scoring plays and more.' },
+      { id: 1, ic: 'palette', title: 'Team colors', text: 'Your pick lights up in its team’s colors, with logos that stay easy to see.' },
+    ];
+    const WN_ICONS = {"search": "<circle cx='11' cy='11' r='6.5'/><path d='M20 20l-4.2-4.2'/>", "moon": "<path d='M19.5 14.2A7.5 7.5 0 0 1 9.8 4.5a7.5 7.5 0 1 0 9.7 9.7z'/>", "post": "<path d='M6 3.5V11h12V3.5'/><path d='M12 11v9.5'/><path d='M8 20.5h8'/>", "chart": "<path d='M3.5 18.5h17'/><path d='M5 15l4.5-4.5 3.5 3 6-7'/><path d='M15.5 6.5H19V10'/>", "live": "<circle cx='12' cy='12' r='2.2' fill='currentColor' stroke='none'/><path d='M15.8 8.2a5.4 5.4 0 0 1 0 7.6M8.2 15.8a5.4 5.4 0 0 1 0-7.6M18.7 5.3a9.5 9.5 0 0 1 0 13.4M5.3 18.7a9.5 9.5 0 0 1 0-13.4'/>", "palette": "<path d='M12 3.5a8.5 8.5 0 1 0 0 17c1 0 1.5-.7 1.5-1.4 0-.9-.8-1.3-.8-2.1 0-.9.7-1.5 1.7-1.5h2.1a4 4 0 0 0 4-4c0-4.4-3.8-8-8.5-8z'/><circle cx='7.8' cy='11' r='1' fill='currentColor' stroke='none'/><circle cx='10.5' cy='7.3' r='1' fill='currentColor' stroke='none'/><circle cx='15' cy='7.8' r='1' fill='currentColor' stroke='none'/>"};
+    function showWhatsNew(all) {
+      const seen = +localStorage.getItem('pe:seen') || 0;
+      const items = all ? WHATS_NEW : WHATS_NEW.filter((x) => x.id > seen);
+      if (!items.length) return;
+      $('wn-sub').textContent = all ? 'Everything added recently' : 'Since your last visit';
+      $('wn-list').innerHTML = items.map((x, i) => '<div class="wn-item" style="animation-delay:' + (180 + i * 60) + 'ms"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (WN_ICONS[x.ic] || '') + '</svg><div><b>' + esc(x.title) + '</b><span>' + esc(x.text) + '</span></div></div>').join('');
+      $('wn').hidden = false;
+    }
+    function closeWhatsNew() {
+      $('wn').hidden = true;
+      localStorage.setItem('pe:seen', String(WHATS_NEW[0].id));
+    }
+    $('wn-go').onclick = closeWhatsNew;
+    $('wn').onclick = (e) => { if (e.target === $('wn')) closeWhatsNew(); };
+    document.querySelector('.menu button[data-whatsnew]').onclick = () => { setMenu(false); showWhatsNew(true); };
 
     // Keep scores and pick counts fresh while the page is open.
     setInterval(() => { if (!document.hidden && state.data && !Object.values(state.saving).some(Boolean)) load(true); }, 60000);
