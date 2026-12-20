@@ -285,6 +285,8 @@
 
     /* Games */
     .day { display: inline-block; margin: 22px 0 10px; font-size: 13px; font-weight: 800; color: var(--deep); background: #fff; padding: 5px 12px; border-radius: 999px; text-transform: uppercase; letter-spacing: .08em; box-shadow: 0 3px 0 rgba(0,0,0,.12); }
+    .day.livehdr { background: #e5484d; color: #fff; display: inline-flex; align-items: center; gap: 7px; }
+    .day.livehdr i { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: blink 1.2s infinite; }
     .game { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; margin-bottom: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
     .ghead { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); padding: 0 4px 8px; font-weight: 600; }
     .ghead .live { color: #fff; background: #e5383b; padding: 2px 8px; border-radius: 999px; font-weight: 800; animation: blink 1.6s infinite; }
@@ -909,7 +911,11 @@
       const d = state.data;
       if (!d.games.length) { patch($('view'), '<div class="status">No games found for this week yet.</div>'); return; }
       let html = '', lastDay = '';
+      // Live games jump to the top; everything else keeps its day + kickoff order.
+      const live = d.games.filter((g) => withLive(g).st === 'in');
+      if (live.length) html += '<div class="day livehdr"><i></i>Live now</div>' + live.map(gameHtml).join('');
       d.games.forEach((g) => {
+        if (live.includes(g)) return;
         const t = new Date(g.t);
         const day = t.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
         if (day !== lastDay) { html += '<div class="day">' + esc(day) + '</div>'; lastDay = day; }
@@ -1664,6 +1670,7 @@
     // Add new entries at the top with the next id. Each phone remembers the newest id it has seen
     // and shows anything newer once, after sign-in. Everything is also in the menu under "What's new".
     const WHATS_NEW = [
+      { id: 9, ic: 'live', title: 'Live games up top', text: 'Games in progress jump to a Live now section at the top of the week, then drop back into place when they end.' },
       { id: 8, ic: 'jersey', title: 'Team Themes', text: 'Dress the app in your team’s real uniform: Home, Away, Alternate or Throwback. Eagles, Falcons, Bengals and Giants to start. Find it in the menu.' },
       { id: 7, ic: 'share', title: 'Share the app', text: 'Share or Download App in the menu: send friends a link or QR code, or put Pick ’Em on your own Home Screen.' },
       { id: 6, ic: 'search', title: 'Preview before you pick', text: 'Upcoming games show ESPN’s spread and win probability. Tap Preview for injuries, weather, recent form and season stats.' },
