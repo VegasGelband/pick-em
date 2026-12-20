@@ -819,7 +819,7 @@
         state.data = out; state.type = out.type; state.week = out.week;
         if (out.type === out.current.type && out.week === out.current.week) localStorage.setItem('pe:data', JSON.stringify(out));
         render();
-        if (!state.wnShown) { state.wnShown = true; showWhatsNew(false); maybeAskTheme(); }
+        if (!state.wnShown) { state.wnShown = true; ttDefault(); showWhatsNew(false); maybeAskTheme(); }
         pollLive(state.pgWeek !== out.type + '-' + out.week);
         state.pgWeek = out.type + '-' + out.week;
         loadPregame();
@@ -1766,9 +1766,20 @@
     };
     document.querySelector('.menu button[data-tt]').onclick = () => { setMenu(false); openTT(); };
     // Ask each player once, the next time they open the app (after What's New, if that's showing).
+    // Vegas's picks for some players: their team's throwback, until they choose something themselves.
+    const TT_DEFAULTS = { Pesh: 'NYG', Ben: 'ATL', Gaby: 'CIN' };
+    function ttDefault() {
+      const team = state.data && TT_DEFAULTS[state.data.me];
+      if (!team || localStorage.getItem('pe:tt') || localStorage.getItem('pe:ttDefault')) return false;
+      localStorage.setItem('pe:ttDefault', '1');
+      localStorage.removeItem('pe:ttAsked');
+      ttSave({ on: true, team, u: 'throw', fill: 'full' });
+      return true;
+    }
     function maybeAskTheme() {
       if (localStorage.getItem('pe:ttAsked') || !state.data || !$('wn').hidden || !$('tt').hidden) return;
-      openTT('team', true);
+      // Players who were given a default see their uniform sheet; everyone else picks a team.
+      openTT(ttGet() && ttGet().on ? 'uni' : 'team', true);
     }
     applyTheme();
 
