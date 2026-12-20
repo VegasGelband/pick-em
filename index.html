@@ -186,6 +186,20 @@
     .situ .dd { font-weight: 800; }
     .situ .dd.rz { color: #ff8a8a; }
     .situ .lp { color: var(--muted); margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .wpw { display: grid; grid-template-columns: 58px 1fr 58px; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(0,0,0,.22); }
+    .wpn { display: flex; flex-direction: column; align-items: center; line-height: 1; color: var(--muted); }
+    .wpn b { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; transition: color .4s; }
+    .wpn b small { font-size: 13px; font-weight: 800; margin-left: 1px; }
+    .wpn span { display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 800; margin-top: 4px; letter-spacing: .04em; }
+    .wpn span i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .wpn.fav b { color: #fff; }
+    .wpm { min-width: 0; }
+    .wpcap { font-size: 10px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; text-align: center; margin-bottom: 5px; }
+    .wpbar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: rgba(255,255,255,.2); box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); }
+    .wpbar i { display: block; height: 100%; }
+    .wpbar i:first-child { transition: width .9s cubic-bezier(.3,1.3,.5,1); border-right: 2px solid #fff; }
+    .wpbar i:last-child { flex: 1; }
+    .spark { display: block; width: 100%; height: 26px; margin-top: 5px; }
     .wpb { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: rgba(255,255,255,.2); margin-top: 7px; }
     .wpb i { display: block; height: 100%; }
     .wpl { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-weight: 700; margin-top: 3px; }
@@ -212,13 +226,22 @@
     .chip small { display: block; font-size: 10px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
     .chip.hi { background: rgba(93,255,155,.22); } .chip.lo { background: rgba(255,107,107,.22); }
     .lead { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; font-size: 13px; }
-    .lead span:first-child { color: var(--muted); }
     .scp { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; padding: 5px 0; font-size: 13px; border-top: 1px solid var(--line); align-items: center; }
     .scp:first-of-type { border-top: 0; }
     .scp img { width: 20px; height: 20px; } .scp .sc2 { font-weight: 800; font-variant-numeric: tabular-nums; }
     .srcs { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; }
     .srcs a { color: #fff; font-weight: 700; }
     .fine { color: var(--muted); font-size: 12px; margin-top: 6px; }
+    .tblock { padding: 10px 0 6px; border-top: 1px solid var(--line); }
+    .tblock:first-of-type { border-top: 0; padding-top: 0; }
+    .thead2 { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
+    .thead2 img { width: 24px; height: 24px; }
+    .kind { font-size: 10px; color: var(--muted); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; margin-top: 8px; }
+    .lead span:first-child { color: #fff; font-weight: 600; }
+    .lead span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+    .wpc { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+    .wpy { display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; font-weight: 800; color: var(--muted); }
+    .wpc svg { width: 100%; height: 96px; display: block; background: rgba(255,255,255,.06); border-radius: 8px; }
 
     /* Standings */
     .board { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
@@ -375,7 +398,7 @@
 
     const state = {
       token: localStorage.getItem('pe:token') || '', data: null, view: 'picks', type: 0, week: 0,
-      open: new Set(), saving: {}, live: {}, statsOpen: new Set(), sum: {}, adv: {}, ou: null, credential: '', section: 'pickem',
+      open: new Set(), saving: {}, live: {}, statsOpen: new Set(), sum: {}, adv: {}, wpHist: {}, wpSeeded: {}, ou: null, credential: '', section: 'pickem',
     };
 
     async function api(action, payload) {
@@ -663,10 +686,49 @@
             },
           };
         });
+        Object.keys(state.live).forEach((id) => {
+          const L = state.live[id].g;
+          if (L.st !== 'in' || L.wph == null) return;
+          const hist = state.wpHist[id] = state.wpHist[id] || [];
+          if (hist[hist.length - 1] !== L.wph) hist.push(L.wph);
+          if (!state.wpSeeded[id]) { state.wpSeeded[id] = true; loadStats(id, true, true); }
+        });
         if (state.view === 'picks') renderPicks();
         // Keep any open stats panels for live games fresh too.
         state.statsOpen.forEach((id) => { const g = d.games.find((x) => x.id === id); if (g && withLive(g).st === 'in') loadStats(id, true); });
       } catch (e) { /* try again next time */ } finally { polling = false; }
+    }
+
+    // A team color that shows up on the dark green card (very dark colors get lightened).
+    function brightColor(t, fb) {
+      const m = /^#?([0-9a-f]{6})$/i.exec(t.color || '');
+      if (!m) return fb;
+      let [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1].substr(i, 2), 16));
+      const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      if (lum > .92) return fb;
+      if (lum < .35) { const k = Math.min(.6, (.45 - lum) * 1.4); [r, g, b] = [r, g, b].map((v) => Math.round(v + (255 - v) * k)); }
+      return 'rgb(' + r + ',' + g + ',' + b + ')';
+    }
+
+    // Live win probability on the card: big % per side, a bar that slides as it changes, and a
+    // little line showing how it has swung so far (home team up, away team down).
+    function wpHtml(g) {
+      if (g.wph == null) return '';
+      const h = Math.round(g.wph * 100), a = 100 - h;
+      const ca = brightColor(g.a, '#a9d4ff'), ch = brightColor(g.h, '#ffd23f');
+      const hist = state.wpHist[g.id] || [];
+      let spark = '';
+      if (hist.length > 1) {
+        const n = hist.length - 1;
+        const pts = hist.map((v, i) => (i / n * 200).toFixed(1) + ',' + ((1 - v) * 40).toFixed(1)).join(' ');
+        spark = '<svg class="spark" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">' +
+          '<line x1="0" y1="20" x2="200" y2="20" stroke="rgba(255,255,255,.35)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>' +
+          '<polyline points="' + pts + '" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>';
+      }
+      const num = (v, ab, c, side) => '<div class="wpn ' + side + (v > 50 ? ' fav' : '') + '"><b>' + v + '<small>%</small></b><span><i style="background:' + c + '"></i>' + esc(ab) + '</span></div>';
+      return '<div class="wpw">' + num(a, g.a.ab, ca, 'l') +
+        '<div class="wpm"><div class="wpcap">Win probability</div><div class="wpbar"><i style="width:' + a + '%;background:' + ca + '"></i><i style="background:' + ch + '"></i></div>' + spark + '</div>' +
+        num(h, g.h.ab, ch, 'r') + '</div>';
     }
 
     function situHtml(g) {
@@ -674,13 +736,7 @@
       let html = '';
       if (g.dd) html += '<div class="dd' + (g.rz ? ' rz' : '') + '">' + (g.poss ? esc(g.poss) + ' ball · ' : '') + esc(g.dd) + (g.rz ? ' · red zone 🚨' : '') + '</div>';
       if (g.last) html += '<div class="lp">' + esc(g.last) + '</div>';
-      if (g.wph != null) {
-        const h = Math.round(g.wph * 100), a = 100 - h;
-        const col = (s, fb) => s.color && s.color !== '#000000' && s.color !== '#ffffff' ? s.color : fb;
-        html += '<div class="wpb"><i style="width:' + a + '%;background:' + esc(col(g.a, '#7aa2f7')) + '"></i><i style="width:' + h + '%;background:' + esc(col(g.h, '#f7768e')) + '"></i></div>' +
-          '<div class="wpl"><span>' + esc(g.a.ab) + ' ' + a + '%</span><span>Win probability</span><span>' + esc(g.h.ab) + ' ' + h + '%</span></div>';
-      }
-      return html ? '<div class="situ">' + html + '</div>' : '';
+      return wpHtml(g) + (html ? '<div class="situ">' + html + '</div>' : '');
     }
 
     // ---------------- Game stats: ESPN box score + rbsdm.com advanced QB numbers ----------------
@@ -694,17 +750,19 @@
     }
     const https = (u) => /^https:\/\//.test(u || '') ? u : '';
 
-    async function loadStats(id, quiet) {
+    async function loadStats(id, quiet, sumOnly) {
       const d = state.data;
       const g = d.games.find((x) => x.id === id);
       if (!g) return;
       const sum = state.sum[id] = state.sum[id] || {};
       if (!quiet) sum.loading = true;
       const getSum = fetch(ESPN + 'summary?event=' + encodeURIComponent(id)).then((r) => r.json()).then((j) => {
-        state.sum[id] = { data: trimSummary(j), at: Date.now() };
+        const data = trimSummary(j);
+        state.sum[id] = { data, at: Date.now() };
+        if (data.wp.length > 1) state.wpHist[id] = data.wp.slice();
       }).catch(() => { if (!state.sum[id].data) state.sum[id] = { error: true }; });
       const adv = state.adv[id];
-      const getAdv = state.noAdv || (adv && adv.final) ? Promise.resolve() : api('adv', { game: rbsdmId(g) }).then((out) => {
+      const getAdv = sumOnly || state.noAdv || (adv && adv.final) ? Promise.resolve() : api('adv', { game: rbsdmId(g) }).then((out) => {
         state.adv[id] = out;
       }).catch((err) => {
         if (/Unknown action/.test(err.message)) state.noAdv = true;
@@ -736,7 +794,8 @@
         q: (s.period || {}).number, clock: (s.clock || {}).displayValue, ab: (s.team || {}).abbreviation, logo: (s.team || {}).logo,
         text: s.text, as: s.awayScore, hs: s.homeScore,
       }));
-      return { teams, players, scoring };
+      const wp = (j.winprobability || []).map((w) => +w.homeWinPercentage).filter((x) => !isNaN(x));
+      return { teams, players, scoring, wp };
     }
 
     function statsHtml(g) {
@@ -747,11 +806,65 @@
       const S = state.sum[g.id] || {};
       if (!S.data) return html + '<div class="stats">' + (S.error ? 'Couldn’t load stats from ESPN. Try again in a bit.' : 'Loading stats…') + '</div>';
       const s = S.data;
+      const logo = (t) => https(t.logo) ? '<img src="' + esc(t.logo) + '" alt="">' : '';
+      let out = '';
+
+      // 1. Key players: each team's QB (with rbsdm numbers when the backend has them), top 2 rushers and receivers.
+      const adv = state.adv[g.id] || {};
+      const advQbs = (adv.qbs || []).slice();
+      let hasAdv = false;
+      out += '<h4>Key players</h4>';
+      [g.a, g.h].forEach((t) => {
+        const P = s.players[t.ab] || {};
+        let block = '';
+        (P.passing || []).forEach((p) => {
+          const st = p.st;
+          const att = +String(st['C/ATT'] || '0/0').split('/')[1] || 0;
+          const last = p.name.replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/i, '').split(' ').pop();
+          const ai = advQbs.findIndex((q) => q.team === (NFLVERSE[t.ab] || t.ab) && q.name.split('.').pop() === last);
+          const a = ai >= 0 ? advQbs.splice(ai, 1)[0] : null;
+          if (a) hasAdv = true;
+          if (!att) return;
+          block += qbHtml(p.name, (st['C/ATT'] || '') + ' · ' + (st.YDS || 0) + ' yds · ' + (st.TD || 0) + ' TD · ' + (st.INT || 0) + ' INT' +
+            (st.QBR && st.QBR !== '--' ? ' · QBR ' + st.QBR : '') + (st.RTG ? ' · Rtg ' + st.RTG : ''), p.head, a);
+        });
+        const line = (p, kind) => '<div class="lead"><span>' + esc(p.name) + '</span><span>' + (kind === 'rush'
+          ? esc(p.st.CAR) + ' car · ' + esc(p.st.YDS) + ' yds' : esc(p.st.REC) + ' rec · ' + esc(p.st.YDS) + ' yds') +
+          (+p.st.TD ? ' · ' + esc(p.st.TD) + ' TD' : '') + '</span></div>';
+        const rush = (P.rushing || []).slice(0, 2), rec = (P.receiving || []).slice(0, 2);
+        if (rush.length) block += '<div class="kind">Rushing</div>' + rush.map((p) => line(p, 'rush')).join('');
+        if (rec.length) block += '<div class="kind">Receiving</div>' + rec.map((p) => line(p, 'rec')).join('');
+        out += '<div class="tblock"><div class="thead2">' + logo(t) + esc(t.name) + '</div>' + (block || '<div class="fine">No stats yet.</div>') + '</div>';
+      });
+      if (hasAdv) out += '<div class="fine">From rbsdm.com. EPA/play: points added per dropback vs. an average play. CPOE: completion % above expected. aDoT: average throw depth. Green = well above average, red = well below.</div>';
+
+      // 2. Scoring plays.
+      if (s.scoring.length) {
+        out += '<h4>Scoring</h4>' + s.scoring.map((p) => '<div class="scp">' + (https(p.logo) ? '<img src="' + esc(p.logo) + '" alt="">' : '<span>' + esc(p.ab) + '</span>') +
+          '<span>Q' + esc(p.q) + ' ' + esc(p.clock) + ' · ' + esc(p.text) + '</span><span class="sc2">' + esc(p.as) + '–' + esc(p.hs) + '</span></div>').join('');
+      }
+
+      // 3. Win probability over the game (ESPN's model), home team up top.
+      if (s.wp.length > 1) {
+        const n = s.wp.length - 1;
+        const pts = s.wp.map((h, i) => (i / n * 300).toFixed(1) + ',' + ((1 - h) * 100).toFixed(1)).join(' ');
+        const h = Math.round(s.wp[n] * 100);
+        out += '<h4>Win probability</h4><div class="wpc"><div class="wpy"><span style="color:var(--gold)">' + esc(g.h.ab) + ' ▲</span><span style="color:#a9d4ff">' + esc(g.a.ab) + ' ▼</span></div>' +
+          '<svg viewBox="0 0 300 100" preserveAspectRatio="none" aria-label="Win probability chart">' +
+          '<defs><linearGradient id="wpg' + esc(g.id) + '" x1="0" y1="0" x2="0" y2="100" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ffd23f"/><stop offset=".5" stop-color="#ffd23f"/>' +
+          '<stop offset=".5" stop-color="#a9d4ff"/><stop offset="1" stop-color="#a9d4ff"/></linearGradient></defs>' +
+          '<polygon points="0,50 ' + pts + ' 300,50" fill="url(#wpg' + esc(g.id) + ')" opacity=".55"/>' +
+          '<line x1="0" y1="50" x2="300" y2="50" stroke="rgba(255,255,255,.5)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>' +
+          '<polyline points="' + pts + '" fill="none" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>' +
+          '<div class="wpl"><span>Kickoff</span><span>' + (g.st === 'post' ? 'Final' : 'Now') + ': ' + esc(h >= 50 ? g.h.ab + ' ' + h : g.a.ab + ' ' + (100 - h)) + '%</span></div>';
+      }
+
+      // 4. Team stats.
       const ta = s.teams.find((t) => t.ab === g.a.ab) || s.teams[0] || { m: {} };
       const th = s.teams.find((t) => t.ab === g.h.ab) || s.teams[1] || { m: {} };
-      let out = '<h4>Team stats</h4><div class="tstat">' +
-        '<div class="hd">' + (https(g.a.logo) ? '<img src="' + esc(g.a.logo) + '" alt="">' : '') + esc(g.a.ab) + '</div><div></div>' +
-        '<div class="hd r">' + esc(g.h.ab) + (https(g.h.logo) ? '<img src="' + esc(g.h.logo) + '" alt="">' : '') + '</div>';
+      out += '<h4>Team stats</h4><div class="tstat">' +
+        '<div class="hd">' + logo(g.a) + esc(g.a.ab) + '</div><div></div>' +
+        '<div class="hd r">' + esc(g.h.ab) + logo(g.h) + '</div>';
       [['Total Yards', 'Total yards'], ['Passing', 'Passing yards'], ['Rushing', 'Rushing yards'], ['Yards per Play', 'Yards per play'],
         ['Turnovers', 'Turnovers'], ['3rd down efficiency', '3rd downs'], ['Sacks-Yards Lost', 'Sacked'], ['Penalties', 'Penalties'], ['Possession', 'Possession']]
         .forEach(([k, label]) => {
@@ -759,53 +872,16 @@
           out += '<div class="v">' + esc(ta.m[k] || '–') + '</div><div class="k">' + label + '</div><div class="v r">' + esc(th.m[k] || '–') + '</div>';
         });
       out += '</div>';
-
-      // Quarterbacks: ESPN's box score line plus rbsdm's EPA/CPOE numbers, matched by last name.
-      const adv = state.adv[g.id] || {};
-      const advQbs = (adv.qbs || []).slice();
-      let qbs = '';
-      [g.a, g.h].forEach((t) => {
-        ((s.players[t.ab] || {}).passing || []).forEach((p) => {
-          const st = p.st;
-          const att = +String(st['C/ATT'] || '0/0').split('/')[1] || 0;
-          const last = p.name.replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/i, '').split(' ').pop();
-          const ai = advQbs.findIndex((q) => q.team === (NFLVERSE[t.ab] || t.ab) && q.name.split('.').pop() === last);
-          const a = ai >= 0 ? advQbs.splice(ai, 1)[0] : null;
-          if (!att && !a) return;
-          qbs += qbHtml(p.name, t.ab, p.head, (st['C/ATT'] || '') + ' · ' + (st.YDS || 0) + ' yds · ' + (st.TD || 0) + ' TD · ' + (st.INT || 0) + ' INT' +
-            (st.QBR && st.QBR !== '--' ? ' · QBR ' + st.QBR : '') + (st.RTG ? ' · Rating ' + st.RTG : ''), a);
-        });
-      });
-      advQbs.forEach((a) => { qbs += qbHtml(a.name, a.team, '', '', a); });
-      if (qbs) out += '<h4>Quarterbacks</h4>' + qbs;
-      if (state.noAdv) out += '<div class="fine">Advanced QB numbers (EPA, CPOE) show up here after the next backend update.</div>';
-      else if (adv.missing && g.st === 'in') out += '<div class="fine">Advanced QB numbers appear a few plays in.</div>';
-      else if (adv.qbs) out += '<div class="fine">EPA/play: points added per dropback vs. an average play. CPOE: completion % above expected. aDoT: average throw depth. Green = well above average, red = well below.</div>';
-
-      // Top rusher and receiver for each team.
-      let leads = '';
-      [g.a, g.h].forEach((t) => {
-        const P = s.players[t.ab] || {};
-        const r = (P.rushing || [])[0], c = (P.receiving || [])[0];
-        if (r) leads += '<div class="lead"><span>' + esc(t.ab) + ' rushing</span><span>' + esc(r.name) + ' · ' + esc(r.st.CAR) + ' car, ' + esc(r.st.YDS) + ' yds' + (+r.st.TD ? ', ' + esc(r.st.TD) + ' TD' : '') + '</span></div>';
-        if (c) leads += '<div class="lead"><span>' + esc(t.ab) + ' receiving</span><span>' + esc(c.name) + ' · ' + esc(c.st.REC) + ' rec, ' + esc(c.st.YDS) + ' yds' + (+c.st.TD ? ', ' + esc(c.st.TD) + ' TD' : '') + '</span></div>';
-      });
-      if (leads) out += '<h4>Leaders</h4>' + leads;
-
-      if (s.scoring.length) {
-        out += '<h4>Scoring</h4>' + s.scoring.map((p) => '<div class="scp">' + (https(p.logo) ? '<img src="' + esc(p.logo) + '" alt="">' : '<span>' + esc(p.ab) + '</span>') +
-          '<span>Q' + esc(p.q) + ' ' + esc(p.clock) + ' · ' + esc(p.text) + '</span><span class="sc2">' + esc(p.as) + '–' + esc(p.hs) + '</span></div>').join('');
-      }
       out += '<div class="srcs"><a href="https://www.espn.com/nfl/game/_/gameId/' + encodeURIComponent(g.id) + '" target="_blank" rel="noopener">ESPN Gamecast ↗</a>' +
         '<a href="https://rbsdm.com/box_scores/#' + encodeURIComponent(rbsdmId(g)) + '/stats" target="_blank" rel="noopener">rbsdm advanced box score ↗</a></div>';
       return html + '<div class="stats">' + out + '</div>';
     }
 
-    function qbHtml(name, team, head, line, a) {
+    function qbHtml(name, line, head, a) {
       const sign = (n, dp) => n == null ? '–' : (n > 0 ? '+' : '') + Number(n).toFixed(dp);
       const chip = (v, label, p) => '<div class="chip' + (p == null ? '' : p >= 60 ? ' hi' : p <= 40 ? ' lo' : '') + '"><b>' + v + '</b><small>' + label + '</small></div>';
       return '<div class="qb">' + (https(head) ? '<img src="' + esc(head) + '" alt="" loading="lazy">' : '<img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">') +
-        '<div class="qn">' + esc(name) + '<small>' + esc(team) + '</small></div>' +
+        '<div class="qn">' + esc(name) + '</div>' +
         '<div class="ql">' + esc(line || (a ? a.plays + ' plays' : '')) + '</div>' +
         (a ? '<div class="chips">' + chip(sign(a.epa, 2), 'EPA/play', a.epaP) + chip(sign(a.cpoe, 1), 'CPOE', a.cpoeP) + chip(a.adot == null ? '–' : Number(a.adot).toFixed(1), 'aDoT', a.adotP) +
           chip(a.xqbr == null ? '–' : Math.round(a.xqbr), 'xQBR', a.xqbrP) + '</div>' : '') + '</div>';
