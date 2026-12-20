@@ -533,7 +533,8 @@
       const right = locked ? '🔒 Locked' : Date.now() >= Date.parse(g.t) ? '⏳ Locks at ' + new Date(lockAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
 
       // Teams whose logo blends into their main color get their other team color as the picked fill.
-      const PICK_STYLE = { LAR: { bg: '#FFD100', ink: '#003594' }, NYG: { bg: '#A71930', ink: '#fff' }, CHI: { bg: '#C83803', ink: '#fff' }, IND: { bg: '#A2AAAD', ink: '#002C5F' } };
+      const PICK_STYLE = { LAR: { bg: '#FFD100', ink: '#003594' }, NYG: { bg: '#A71930', ink: '#fff' }, CHI: { bg: '#C83803', ink: '#fff' }, IND: { bg: '#A2AAAD', ink: '#002C5F' },
+        NYJ: { bg: '#111111', ink: '#fff' }, BAL: { bg: '#111111', ink: '#fff' }, CIN: { bg: '#111111', ink: '#fff' }, DET: { bg: '#B0B7BC', ink: '#0B3A66' }, MIA: { bg: '#FC4C02', ink: '#fff' }, TB: { bg: '#34302B', ink: '#fff' } };
       const teamBtn = (s) => {
         const cls = ['team'];
         if (my === s.ab) { cls.push('mine'); if (g.w && g.w !== 'TIE') cls.push(g.w === s.ab ? 'right' : 'wrong'); }
