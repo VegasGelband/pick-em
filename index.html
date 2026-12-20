@@ -1109,15 +1109,15 @@
       return '<div class="mw-chips">' + c.join('') + '</div>';
     }
 
-    // Option B: your week as a drive down the field. Locked wins in gold, every live game hatched,
-    // the football sits at your expected wins (inside the hatching when games are live) and the goal post marks your best case.
+    // Option B: your week as a drive down the field. Locked wins in gold, live chances hatched,
+    // the football sits at your expected wins and the goal post marks your best case.
     function myWeekDrive(m) {
       const pct = (x) => (100 * x / Math.max(1, m.n)).toFixed(2) + '%';
       const best = m.w + m.live + m.todo;
       return '<div class="mwB"><div class="mwB-head"><span class="mw-t">This week</span><span class="mwB-x">' +
         (m.live ? 'Projected <b>' + m.xw.toFixed(1) + '</b>' : '<b>' + m.w + '</b> win' + (m.w === 1 ? '' : 's')) + ' <small>of ' + m.n + '</small></span></div>' +
         '<div class="field" style="--n:' + m.n + '"><div class="ez"></div>' +
-        '<div class="fill" style="width:' + pct(m.w + m.live) + '"><i class="won" style="flex:' + m.w + ' 0 0"></i><i class="maybe" style="flex:' + m.live + ' 0 0"></i></div>' +
+        '<div class="fill" style="width:' + pct(m.w + m.liveX) + '"><i class="won" style="flex:' + m.w + ' 0 0"></i><i class="maybe" style="flex:' + m.liveX.toFixed(3) + ' 0 0"></i></div>' +
         '<span class="post" style="left:' + pct(best) + '"><b>Best ' + best + '</b></span>' +
         '<span class="ball" style="left:' + pct(m.xw) + '">🏈</span></div>' +
         '<div class="ticks"><span style="left:0">0</span><span style="left:' + pct(Math.round(m.n / 2)) + '">' + Math.round(m.n / 2) + '</span><span style="left:100%">' + m.n + '</span></div>' + mwChips(m) + '</div>';
