@@ -27,6 +27,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script>
+    // Dark mode is remembered on this device; set it before the page draws so there's no flash.
+    if (localStorage.getItem('pe:dark') === '1') document.documentElement.classList.add('dark');
+  </script>
   <style>
     :root {
       --field: #12a150; --field2: #0b7a3b; --deep: #075c2c;
@@ -34,6 +38,25 @@
       --ink: #ffffff; --muted: rgba(255,255,255,.78); --gold: #ffd23f; --gold-ink: #3a2a00;
       --good: #5dff9b; --bad: #ff6b6b; --line: rgba(255,255,255,.18); --radius: 18px;
     }
+    /* Dark mode: same app, night-game turf. */
+    html.dark {
+      --field: #0f4424; --field2: #0a3119; --deep: #04180b;
+      --panel: rgba(255,255,255,.07); --card: rgba(255,255,255,.09); --card2: rgba(255,255,255,.15);
+      --muted: rgba(255,255,255,.68); --line: rgba(255,255,255,.12);
+    }
+    html.dark .menu { background: #062312; }
+    html.dark .team { background: #1b4029; color: #eef8f1; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
+    html.dark .team .rc { color: rgba(238,248,241,.65); }
+    html.dark .team.mine { background: var(--tc); color: var(--ti, #fff); }
+    html.dark .day, html.dark .seg button[aria-selected="true"], html.dark .menu button[data-section][aria-current="true"],
+    html.dark .statbtn[aria-expanded="true"], html.dark .me .place:not(.top) { background: #d7ecdd; color: #072414; }
+    html.dark .toast:not(.bad) { background: #d7ecdd; }
+    html.dark .wpw, html.dark .situ, html.dark .stats { background: rgba(0,0,0,.3); }
+    .darkrow { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: none; padding: 14px 12px; border-radius: 12px; font-size: 17px; font-weight: 700; cursor: pointer; text-align: left; }
+    .darkrow .sw { margin-left: auto; width: 46px; height: 28px; border-radius: 14px; background: rgba(255,255,255,.25); position: relative; transition: background .2s; flex: none; }
+    .darkrow .sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+    .darkrow[aria-checked="true"] .sw { background: var(--gold); }
+    .darkrow[aria-checked="true"] .sw::after { transform: translateX(18px); }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     /* No double-tap zoom anywhere: taps on buttons register immediately. */
     html, body, button, a, select { touch-action: manipulation; }
@@ -103,8 +126,33 @@
     /* My record: one calm line. */
     .me {
       margin: 14px 0 12px; padding: 12px 16px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line);
-      display: flex; align-items: center; gap: 14px;
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
     }
+    /* Live "this week" strip inside the record card. */
+    .mw { flex-basis: 100%; min-width: 0; margin-top: 2px; padding-top: 10px; border-top: 1px solid var(--line); }
+    .mw-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .mw-t { font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+    .mw-x { font-size: 13px; font-weight: 700; color: var(--muted); }
+    .mw-x b { color: var(--gold); font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    .mw-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .mw-chips .c { font-size: 12px; font-weight: 800; padding: 5px 9px; border-radius: 999px; background: rgba(255,255,255,.14); }
+    .mw-chips .c.w { background: rgba(93,255,155,.22); } .mw-chips .c.l { background: rgba(255,107,107,.22); }
+    .mw-chips .c.live { background: #e5383b; animation: blink 1.6s infinite; }
+    .mwB-head { display: flex; justify-content: space-between; align-items: baseline; }
+    .mwB-x { font-size: 13px; font-weight: 700; color: var(--muted); }
+    .mwB-x b { font-family: Fraunces, Georgia, serif; font-size: 28px; color: var(--gold); text-shadow: 0 2px 0 rgba(0,0,0,.2); }
+    .field { position: relative; height: 46px; margin: 26px 24px 0 0; border-radius: 10px; overflow: visible;
+      background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--n) - 2px), rgba(255,255,255,.35) calc(100% / var(--n) - 2px) calc(100% / var(--n))),
+        repeating-linear-gradient(90deg, #1c8f4a 0 calc(200% / var(--n)), #22a356 calc(200% / var(--n)) calc(400% / var(--n)));
+      box-shadow: inset 0 0 0 2px rgba(255,255,255,.55), 0 4px 0 rgba(0,0,0,.2); }
+    .field .ez { position: absolute; right: -24px; top: 0; bottom: 0; width: 24px; border-radius: 0 10px 10px 0; background: repeating-linear-gradient(45deg, var(--gold) 0 6px, #e8b923 6px 12px); box-shadow: inset 0 0 0 2px rgba(255,255,255,.55); }
+    .field i { position: absolute; top: 8px; bottom: 8px; border-radius: 4px; transition: all .9s cubic-bezier(.3,1.3,.5,1); }
+    .field .won { left: 0; background: var(--gold); box-shadow: 0 0 10px rgba(255,210,63,.6); }
+    .field .maybe { background: repeating-linear-gradient(45deg, rgba(255,210,63,.85) 0 5px, rgba(255,210,63,.25) 5px 10px); }
+    .field .ball { position: absolute; top: 50%; font-size: 26px; transform: translate(-50%, -50%) rotate(-25deg); transition: left .9s cubic-bezier(.3,1.3,.5,1); filter: drop-shadow(0 3px 2px rgba(0,0,0,.35)); }
+    .field .post { position: absolute; top: -8px; bottom: -8px; width: 3px; margin-left: -1.5px; background: #fff; border-radius: 2px; }
+    .field .post b { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 900; white-space: nowrap; background: #fff; color: var(--deep); padding: 1px 5px; border-radius: 6px; margin-bottom: 2px; }
+    .ticks { display: flex; justify-content: space-between; font-size: 10px; font-weight: 800; color: var(--muted); margin: 4px 24px 0 0; }
     .me .place { width: 48px; height: 48px; border-radius: 50%; background: #fff; color: var(--deep); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 17px; flex: none; }
     .me .place.top { background: var(--gold); color: var(--gold-ink); }
     .me .rec { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
@@ -356,6 +404,7 @@
       <button data-section="pickem"><span class="mi">🏈</span>Weekly Pick ’Em</button>
       <button data-section="ou"><span class="mi">📊</span>Over/Unders</button>
       <button data-section="history"><span class="mi">📜</span>History</button>
+      <button class="darkrow" id="dark-toggle" role="switch" aria-checked="false"><span class="mi">🌙</span>Dark mode<span class="sw"></span></button>
       <div class="menu-foot"><span id="menu-who"></span><button class="linkbtn" id="menu-signout">Sign out</button></div>
     </nav>
     <div class="status" id="status">Loading…</div>
@@ -529,7 +578,8 @@
         '<div class="place' + (rank <= 3 ? ' top' : '') + '">' + ord(rank) + '</div>' +
         '<div><div class="rec">' + mine.w + '–' + mine.l + '</div><div class="sub">' +
         (rank === 1 ? 'In the lead 👑' : lead + ' behind the leader') + '</div></div>' +
-        '<div class="pct">' + pct(mine.w, mine.l) + '<small>Win %</small></div>');
+        '<div class="pct">' + pct(mine.w, mine.l) + '<small>Win %</small></div>' + '<div class="mw" id="mw"></div>');
+      renderMyWeek();
 
       document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === state.view)));
       const pe = state.section === 'pickem';
@@ -694,6 +744,7 @@
           if (hist[hist.length - 1] !== L.wph) hist.push(L.wph);
           if (!state.wpSeeded[id]) { state.wpSeeded[id] = true; loadStats(id, true, true); }
         });
+        renderMyWeek();
         if (state.view === 'picks') renderPicks();
         // Keep any open stats panels for live games fresh too.
         state.statsOpen.forEach((id) => { const g = d.games.find((x) => x.id === id); if (g && withLive(g).st === 'in') loadStats(id, true); });
@@ -730,6 +781,60 @@
       return '<div class="wpw">' + num(a, g.a.ab, ca, 'l') +
         '<div class="wpm"><div class="wpcap">Win probability</div><div class="wpbar"><i style="width:' + a + '%;background:' + ca + '"></i><i style="background:' + ch + '"></i></div>' + spark + '</div>' +
         num(h, g.h.ab, ch, 'r') + '</div>';
+    }
+
+    // "This week" in the record card: finished picks, games still going (with the chance your
+    // pick wins from ESPN's live win probability), and expected wins = finished wins + those chances.
+    function myWeek() {
+      const d = state.data;
+      const games = d.games.map(withLive);
+      const out = { items: [], w: 0, l: 0, live: 0, todo: 0, missed: 0, xw: 0, liveX: 0, n: games.length, started: games.some((g) => g.st !== 'pre') };
+      games.forEach((g) => {
+        const my = (d.picks[g.id] || {})[d.me];
+        const team = my === g.a.ab ? g.a : my === g.h.ab ? g.h : null;
+        const it = { g, my, logo: team && https(team.logo), kind: 'todo', p: null };
+        if (!my) it.kind = started(g) ? 'miss' : 'none';
+        else if (g.st === 'post' && g.w) it.kind = g.w === 'TIE' ? 'tie' : g.w === my ? 'w' : 'l';
+        else if (g.st === 'in') { it.kind = 'live'; it.p = g.wph == null ? .5 : (my === g.h.ab ? g.wph : 1 - g.wph); }
+        if (it.kind === 'w') { out.w++; out.xw++; }
+        if (it.kind === 'l') out.l++;
+        if (it.kind === 'live') { out.live++; out.xw += it.p; out.liveX += it.p; }
+        if (it.kind === 'todo' || it.kind === 'none') out.todo++;
+        if (it.kind === 'miss') out.missed++;
+        out.items.push(it);
+      });
+      return out;
+    }
+
+    function renderMyWeek() {
+      const d = state.data, el = $('mw');
+      if (!el || !d) return;
+      const m = myWeek();
+      if (!m.started) { el.hidden = true; return; }
+      el.hidden = false;
+      patch(el, myWeekDrive(m));
+    }
+
+    function mwChips(m) {
+      const c = ['<span class="c w">✅ ' + m.w + ' right</span>', '<span class="c l">❌ ' + m.l + ' wrong</span>'];
+      if (m.live) c.push('<span class="c live">🔴 ' + m.live + ' live</span>');
+      if (m.todo) c.push('<span class="c">⏳ ' + m.todo + ' to play</span>');
+      if (m.missed) c.push('<span class="c">😴 ' + m.missed + ' missed</span>');
+      return '<div class="mw-chips">' + c.join('') + '</div>';
+    }
+
+    // Option B: your week as a drive down the field. Locked wins in gold, live chances hatched,
+    // the football sits at your expected wins and the goal post marks your best case.
+    function myWeekDrive(m) {
+      const pct = (x) => (100 * x / Math.max(1, m.n)).toFixed(2) + '%';
+      const best = m.w + m.live + m.todo;
+      return '<div class="mwB"><div class="mwB-head"><span class="mw-t">This week</span><span class="mwB-x">' +
+        (m.live ? 'Projected <b>' + m.xw.toFixed(1) + '</b>' : '<b>' + m.w + '</b> win' + (m.w === 1 ? '' : 's')) + ' <small>of ' + m.n + '</small></span></div>' +
+        '<div class="field" style="--n:' + m.n + '"><div class="ez"></div>' +
+        '<i class="won" style="width:' + pct(m.w) + '"></i><i class="maybe" style="left:' + pct(m.w) + ';width:' + pct(m.liveX) + '"></i>' +
+        '<span class="post" style="left:' + pct(best) + '"><b>Best ' + best + '</b></span>' +
+        '<span class="ball" style="left:' + pct(m.xw) + '">🏈</span></div>' +
+        '<div class="ticks"><span>0</span><span>' + Math.round(m.n / 2) + '</span><span>' + m.n + '</span></div>' + mwChips(m) + '</div>';
     }
 
     function situHtml(g) {
@@ -1093,6 +1198,15 @@
       state.section = b.dataset.section; setMenu(false); render(); window.scrollTo(0, 0);
     }));
     $('menu-signout').onclick = () => { setMenu(false); signOut(false); };
+
+    function setDark(on) {
+      document.documentElement.classList.toggle('dark', on);
+      localStorage.setItem('pe:dark', on ? '1' : '0');
+      $('dark-toggle').setAttribute('aria-checked', String(on));
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', on ? '#0a3119' : '#12a150');
+    }
+    setDark(document.documentElement.classList.contains('dark'));
+    $('dark-toggle').onclick = () => setDark(!document.documentElement.classList.contains('dark'));
 
     document.querySelectorAll('.seg button').forEach((b) => (b.onclick = () => { state.view = b.dataset.view; render(); }));
 
