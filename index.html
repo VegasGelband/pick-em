@@ -31,6 +31,61 @@
     // Dark mode is remembered on this device; set it before the page draws so there's no flash.
     if (localStorage.getItem('pe:dark') === '1') document.documentElement.classList.add('dark');
   </script>
+  <script>
+    // ---------------- Team Themes ----------------
+    // Each player can dress the app in their team's real uniform (Home, Away, Alternate, Throwback).
+    // Saved on this device in pe:tt; set before the page draws so there's no flash.
+    const TT_STRIPE = (...c) => 'linear-gradient(180deg,' + c.map((x, i) => x + ' ' + (i * 100 / c.length).toFixed(1) + '% ' + ((i + 1) * 100 / c.length).toFixed(1) + '%').join(',') + ')';
+    const TT = {
+      PHI: { name: 'Philadelphia Eagles', short: 'Eagles', logo: 'phi', sa: '#004C54', u: {
+        home: { label: 'Home', sub: 'Midnight green', t1: '#00515a', t2: '#003a41', t3: '#00262b', acc: '#C8D1D4', accInk: '#00343a', jersey: '#004C54', trim: '#A5ACAF', num: '#fff', stripe: TT_STRIPE('#A5ACAF', '#000', '#fff', '#000', '#A5ACAF') },
+        away: { label: 'Away', sub: 'White', light: 1, t1: '#004C54', tink: '#0c2a2e', acc: '#004C54', accInk: '#fff', jersey: '#fff', trim: '#004C54', num: '#004C54', stripe: TT_STRIPE('#004C54', '#000', '#A5ACAF', '#000', '#004C54') },
+        alt: { label: 'Alternate', sub: 'Black', t1: '#202426', t2: '#111314', t3: '#000', acc: '#4FB3BB', accInk: '#00262b', jersey: '#111', trim: '#004C54', num: '#fff', stripe: TT_STRIPE('#004C54', '#A5ACAF', '#004C54') },
+        throw: { label: 'Throwback', sub: 'Kelly green', retro: 1, t1: '#3a9a4b', t2: '#277a38', t3: '#185a26', acc: '#F2F4F5', accInk: '#1d6b30', jersey: '#3a9a4b', trim: '#C0C5C8', num: '#fff', stripe: TT_STRIPE('#C0C5C8', '#fff', '#C0C5C8') },
+      } },
+      ATL: { name: 'Atlanta Falcons', short: 'Falcons', logo: 'atl', sa: '#A71930', u: {
+        home: { label: 'Home', sub: 'Red', t1: '#b21c35', t2: '#8c1427', t3: '#5e0b19', acc: '#111111', accInk: '#fff', jersey: '#A71930', trim: '#111', num: '#fff', stripe: TT_STRIPE('#A5ACAF', '#fff', '#111', '#A71930', '#111', '#fff', '#A5ACAF') },
+        away: { label: 'Away', sub: 'White', light: 1, t1: '#111111', tink: '#141414', acc: '#A71930', accInk: '#fff', jersey: '#fff', trim: '#A71930', num: '#111', stripe: TT_STRIPE('#A5ACAF', '#fff', '#111', '#A71930', '#111', '#fff', '#A5ACAF') },
+        alt: { label: 'Alternate', sub: 'Black', t1: '#232325', t2: '#141415', t3: '#000', acc: '#B9BEC1', accInk: '#111', jersey: '#111', trim: '#A5ACAF', num: '#A71930', stripe: TT_STRIPE('#A5ACAF', '#111', '#A71930', '#111', '#A5ACAF') },
+        throw: { label: 'Throwback', sub: '1966', retro: 1, t1: '#1e1e1e', t2: '#121212', t3: '#000', acc: '#E0263F', accInk: '#fff', jersey: '#111', trim: '#D21F3C', num: '#fff', stripe: TT_STRIPE('#fff', '#D21F3C', '#fff', '#D21F3C', '#fff') },
+      } },
+      CIN: { name: 'Cincinnati Bengals', short: 'Bengals', logo: 'cin', sa: '#111111', u: {
+        home: { label: 'Home', sub: 'Black', t1: '#242424', t2: '#141414', t3: '#000', acc: '#FB4F14', accInk: '#fff', jersey: '#111', trim: '#FB4F14', num: '#FB4F14', stripe: TT_STRIPE('#FB4F14', '#111', '#FB4F14', '#111', '#FB4F14') },
+        away: { label: 'Away', sub: 'White', light: 1, t1: '#111111', tink: '#141414', acc: '#FB4F14', accInk: '#fff', jersey: '#fff', trim: '#FB4F14', num: '#111', stripe: TT_STRIPE('#111', '#FB4F14', '#111', '#FB4F14', '#111') },
+        alt: { label: 'Alternate', sub: 'Orange', t1: '#fb5a1f', t2: '#dc4410', t3: '#a9320a', acc: '#111111', accInk: '#fff', jersey: '#FB4F14', trim: '#111', num: '#fff', stripe: TT_STRIPE('#111', '#fff', '#111', '#fff', '#111') },
+        throw: { label: 'White Bengal', sub: 'White helmet', light: 1, tiger: 1, t1: '#111111', tink: '#141414', acc: '#111111', accInk: '#fff', jersey: '#fff', trim: '#111', num: '#111', stripe: TT_STRIPE('#111', '#fff', '#111', '#fff', '#111') },
+      } },
+      NYG: { name: 'New York Giants', short: 'Giants', logo: 'nyg', sa: '#0B2265', u: {
+        home: { label: 'Home', sub: 'Giants blue', t1: '#12307e', t2: '#0b2265', t3: '#061543', acc: '#D1213D', accInk: '#fff', jersey: '#0B2265', trim: '#A71930', num: '#fff', stripe: TT_STRIPE('#A71930', '#fff', '#A71930') },
+        away: { label: 'Away', sub: 'White', light: 1, t1: '#0B2265', tink: '#0d1a3d', acc: '#A71930', accInk: '#fff', jersey: '#fff', trim: '#0B2265', num: '#0B2265', stripe: TT_STRIPE('#0B2265', '#A71930', '#0B2265') },
+        alt: { label: 'Alternate', sub: 'Century red', t1: '#b31b34', t2: '#8f1328', t3: '#5f0a19', acc: '#0B2265', accInk: '#fff', jersey: '#A71930', trim: '#0B2265', num: '#fff', stripe: TT_STRIPE('#0B2265', '#fff', '#0B2265', '#fff', '#0B2265') },
+        throw: { label: 'Throwback', sub: '’80s–’90s', retro: 1, wordmark: 'GIANTS', t1: '#2347a8', t2: '#1a3683', t3: '#0f2255', acc: '#E0263F', accInk: '#fff', jersey: '#1f42a0', trim: '#D50A0A', num: '#fff', stripe: TT_STRIPE('#D50A0A', '#fff', '#D50A0A', '#fff', '#D50A0A') },
+      } },
+    };
+    const TT_ORDER = ['PHI', 'ATL', 'CIN', 'NYG'];
+    const TT_LOGO = (t) => 'https://a.espncdn.com/i/teamlogos/nfl/500/' + t.logo + '.png';
+    function ttGet() { try { const s = JSON.parse(localStorage.getItem('pe:tt') || 'null'); if (s && TT[s.team] && TT[s.team].u[s.u]) return s; } catch (e) {} return null; }
+    // Sets the theme's colors and classes on <html>. Safe to call before the body exists.
+    function ttVars() {
+      const h = document.documentElement, st = h.style, s = ttGet();
+      h.classList.remove('tt', 'tt-full', 'tt-top', 'tt-accent', 'tt-light', 'retro', 'tiger');
+      ['t1', 't2', 't3', 'acc', 'acc-ink', 'tink', 'stripe', 'band'].forEach((k) => st.removeProperty('--' + k));
+      if (!s || !s.on) return null;
+      const U = TT[s.team].u[s.u], fill = s.fill || 'full', dark = h.classList.contains('dark');
+      h.classList.add('tt', 'tt-' + fill);
+      if (U.light && fill === 'full' && !dark) h.classList.add('tt-light');
+      if (U.retro) h.classList.add('retro');
+      if (U.tiger && fill === 'full' && !dark) h.classList.add('tiger');
+      // White uniforms have no dark color of their own, so night games use their trim color.
+      const t1 = U.t1, t2 = U.t2 || U.t1, t3 = U.t3 || U.t1;
+      st.setProperty('--t1', t1); st.setProperty('--t2', t2); st.setProperty('--t3', t3);
+      st.setProperty('--acc', U.light && dark ? '#ffffff' : U.acc); st.setProperty('--acc-ink', U.light && dark ? U.t1 : U.accInk);
+      if (U.tink) st.setProperty('--tink', U.tink);
+      st.setProperty('--stripe', U.stripe);
+      return s;
+    }
+    ttVars();
+  </script>
   <style>
     :root {
       --field: #12a150; --field2: #0b7a3b; --deep: #075c2c;
@@ -420,6 +475,115 @@
       max-width: calc(100% - 32px); z-index: 30; box-shadow: 0 10px 30px rgba(0,0,0,.3);
     }
     .toast.bad { background: #c92a2a; color: #fff; }
+    /* ---------- Team Themes ---------- */
+    html.tt { --gold: var(--acc); --gold-ink: var(--acc-ink); }
+    html.tt .progress i { background: var(--acc); }
+    html.tt h1 .ball { display: none; }
+    h1 .tlogo { width: 44px; height: 44px; object-fit: contain; vertical-align: -8px; margin-left: 16px; filter: drop-shadow(0 0 1px rgba(255,255,255,.95)) drop-shadow(0 0 1px rgba(255,255,255,.95)) drop-shadow(0 2px 3px rgba(0,0,0,.25)); }
+    h1 .twm { display: inline-block; margin-left: 16px; font: italic 900 22px/1 Inter, sans-serif; letter-spacing: .02em; color: #fff; background: var(--t2); border: 2px solid #fff; box-shadow: 0 0 0 2px #D50A0A; padding: 5px 8px 4px; border-radius: 8px; vertical-align: 6px; text-shadow: none; }
+    .ustripe { height: 10px; border-radius: 5px; margin: 12px 0 0; background: var(--stripe); box-shadow: 0 2px 6px rgba(0,0,0,.18); }
+    html.tt .menu { background: var(--t3); }
+    html.tt.retro h1, html.tt.retro .wk strong { font-style: italic; }
+    /* Whole app: team colors everywhere, turf stripes kept as texture. */
+    html.tt-full:not(.tt-light) { --field: var(--t1); --field2: var(--t2); --deep: var(--t3); }
+    /* Top only: team colors through the record card, then the green field. */
+    html.tt-top body { background:
+      repeating-linear-gradient(180deg, rgba(255,255,255,.035) 0 60px, transparent 60px 120px),
+      linear-gradient(180deg, var(--t1) 0, var(--t2) var(--band, 0px), transparent var(--band, 0px)),
+      repeating-linear-gradient(180deg, transparent 0 238px, rgba(255,255,255,.10) 238px 240px),
+      linear-gradient(180deg, var(--field) 0%, var(--field2) 55%, var(--deep) 100%); }
+    html.tt-top .ustripe.band { position: absolute; left: 0; right: 0; top: calc(var(--band) - 5px); margin: 0; border-radius: 0; }
+    html.tt-top .ustripe:not(.band) { display: none; }
+    /* Accents: green field, team-colored record card + trim. */
+    html.tt-accent .me { background: linear-gradient(135deg, var(--t1), var(--t2)); border-color: rgba(255,255,255,.22); box-shadow: 0 10px 28px rgba(0,0,0,.22); }
+    /* Night games: the same uniform, darker. */
+    html.dark.tt-full { --field: color-mix(in srgb, var(--t1) 55%, #000); --field2: color-mix(in srgb, var(--t2) 50%, #000); --deep: color-mix(in srgb, var(--t3) 45%, #000); }
+    html.dark.tt-top body { background:
+      linear-gradient(180deg, color-mix(in srgb, var(--t1) 55%, #000) 0, color-mix(in srgb, var(--t2) 50%, #000) var(--band, 0px), transparent var(--band, 0px)),
+      linear-gradient(180deg, var(--field) 0%, var(--field2) 55%, var(--deep) 100%); }
+    html.dark.tt-accent .me { background: linear-gradient(135deg, color-mix(in srgb, var(--t1) 60%, #000), color-mix(in srgb, var(--t2) 55%, #000)); }
+    html.dark.tt-full .team:not(.mine) { background: color-mix(in srgb, var(--t1) 30%, #1c1c1e); }
+    html.dark.tt-full .day, html.dark.tt-full .seg button[aria-selected="true"], html.dark.tt-full .menu button[data-section][aria-current="true"],
+    html.dark.tt-full .statbtn[aria-expanded="true"], html.dark.tt-full .me .place:not(.top) { background: #eceef0; color: #111; }
+    html.dark.tt .menu { background: color-mix(in srgb, var(--t3) 50%, #000); }
+    /* White uniforms: a clean light theme. */
+    html.tt-light { --field: #f7f8f9; --field2: #eff1f3; --deep: #e6e9ec; --ink: var(--tink); --muted: color-mix(in srgb, var(--tink) 58%, transparent);
+      --panel: #ffffff; --card: #fff; --card2: #fff; --line: rgba(0,0,0,.07); }
+    html.tt-light body { background: repeating-linear-gradient(180deg, rgba(0,0,0,.018) 0 60px, transparent 60px 120px), linear-gradient(180deg, #ffffff 0%, #f1f3f5 60%, #e9ecef 100%); }
+    html.tt-light h1, html.tt-light .wk strong, html.tt-light .mwB-x b, html.tt-light .page-title { text-shadow: none; }
+    html.tt-light h1 span { color: var(--acc); }
+    html.tt-light h1 .tlogo { filter: drop-shadow(0 2px 3px rgba(0,0,0,.15)); }
+    html.tt-light .burger { background: rgba(0,0,0,.06); } html.tt-light .burger span { background: var(--tink); }
+    html.tt-light .me { background: #fff; border-color: rgba(0,0,0,.06); box-shadow: 0 6px 22px rgba(0,0,0,.07); }
+    html.tt-light .me .place:not(.top) { background: var(--t1); color: #fff; }
+    html.tt-light .seg { background: rgba(0,0,0,.06); }
+    html.tt-light .seg button[aria-selected="true"] { background: var(--t1); color: #fff; }
+    html.tt-light .weeknav .arrow { background: rgba(0,0,0,.06); color: var(--tink); }
+    html.tt-light .progress { background: rgba(0,0,0,.08); }
+    html.tt-light .day { background: var(--t1); color: #fff; box-shadow: none; }
+    html.tt-light .game { background: #fff; border-color: rgba(0,0,0,.06); box-shadow: 0 6px 22px rgba(0,0,0,.06); }
+    html.tt-light .team { background: #f2f4f6; color: var(--tink); box-shadow: 0 3px 0 rgba(0,0,0,.06); }
+    html.tt-light .team .rc { color: color-mix(in srgb, var(--tink) 60%, transparent); }
+    html.tt-light .team.mine { background: var(--tc); color: var(--ti, #fff); }
+    html.tt-light .team.mine .rc { color: inherit; }
+    html.tt-light .clabel b { color: var(--tink); }
+    html.tt-light .clabel .who-btn { background: rgba(0,0,0,.06); color: var(--tink); }
+    html.tt-light .whos, html.tt-light .situ, html.tt-light .wpw, html.tt-light .stats, html.tt-light .pre { background: rgba(0,0,0,.045); }
+    html.tt-light .wpn.fav b { color: var(--tink); }
+    html.tt-light .wpbar, html.tt-light .bar { background: rgba(0,0,0,.08); }
+    html.tt-light .mw-chips .c { background: rgba(0,0,0,.06); }
+    html.tt-light .mw-chips .c.w { background: rgba(26,160,80,.16); } html.tt-light .mw-chips .c.l { background: rgba(220,50,50,.13); }
+    html.tt-light .field .post b { background: var(--t1); color: #fff; }
+    html.tt-light .ustripe { box-shadow: none; }
+    html.tt-light .situ .dd.rz { color: #c62828; }
+    html.tt-light .menu { color: #fff; }
+    html.tt-light .menu { --ink: #fff; --muted: rgba(255,255,255,.72); --line: rgba(255,255,255,.16); }
+    html.tt-light .instbar em { background: var(--t1); color: #fff; }
+    /* White Bengal: tiger stripes the whole way down. */
+    html.tiger body { background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'%3E%3Cg fill='%23000' fill-opacity='.07'%3E%3Cpath d='M0 40 Q90 20 170 60 Q100 52 0 70Z'/%3E%3Cpath d='M400 90 Q300 70 230 120 Q310 100 400 115Z'/%3E%3Cpath d='M0 160 Q120 130 210 185 Q110 168 0 190Z'/%3E%3Cpath d='M400 220 Q290 200 200 250 Q300 232 400 246Z'/%3E%3Cpath d='M0 290 Q100 270 180 310 Q90 300 0 318Z'/%3E%3Cpath d='M400 340 Q320 325 250 365 Q330 352 400 368Z'/%3E%3C/g%3E%3C/svg%3E") top center / 400px 400px repeat-y,
+      linear-gradient(180deg, #ffffff 0%, #f1f3f5 60%, #e9ecef 100%); }
+    /* Menu row + picker sheet */
+    .menu button[data-tt] { display: flex; align-items: center; gap: 12px; text-align: left; border: 0; background: none; padding: 12px; border-radius: 12px; font-size: 17px; font-weight: 700; cursor: pointer; }
+    .menu button[data-tt] .mi img { width: 28px; height: 28px; object-fit: contain; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
+    .menu button[data-tt] small { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-top: 1px; }
+    .menu button[data-tt] .chev { margin-left: auto; color: var(--muted); font-size: 20px; }
+    .tts .wn { --wn-accent: var(--sa, #12a150); }
+    html.dark .tts .wn { --wn-accent: #e9edf0; }
+    html.dark .tts .wn-go { color: #111; }
+    .tts .wn-top { padding: 26px 28px 4px; }
+    .tts .wn-top h2 { font-size: 30px; }
+    .tts .body { overflow-y: auto; padding: 18px 20px 8px; -webkit-overflow-scrolling: touch; }
+    .tts .lbl { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--wn-sub); margin: 20px 6px 8px; }
+    .tts .grp { background: rgba(127,127,127,.09); border-radius: 16px; overflow: hidden; }
+    .tts .row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border: 0; background: none; color: inherit; font-size: 17px; font-weight: 600; text-align: left; cursor: pointer; }
+    .tts .row + .row { border-top: 1px solid rgba(127,127,127,.16); }
+    .tts .row img { width: 40px; height: 40px; object-fit: contain; }
+    .tts .row .grow { flex: 1; } .tts .row small { display: block; color: var(--wn-sub); font-size: 13px; font-weight: 500; margin-top: 2px; }
+    .tts .row .chev { color: var(--wn-sub); font-size: 15px; font-weight: 600; }
+    .tts .sw { width: 51px; height: 31px; border-radius: 16px; background: rgba(127,127,127,.3); position: relative; flex: none; transition: background .2s; }
+    .tts .sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.2); transition: transform .2s; }
+    .tts [aria-checked="true"] .sw { background: #34c759; } .tts [aria-checked="true"] .sw::after { transform: translateX(20px); }
+    .tts .unis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .tts .uni, .tts .fill, .tts .t4 { position: relative; display: flex; flex-direction: column; align-items: center; border-radius: 16px; background: rgba(127,127,127,.09); border: 2px solid transparent; color: inherit; font: inherit; cursor: pointer; }
+    .tts .uni { padding: 12px 2px 10px; }
+    .tts .uni svg { width: 58px; height: 58px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.18)); }
+    .tts .uni b { font-size: 13px; margin-top: 6px; } .tts .uni span { font-size: 11px; color: var(--wn-sub); font-weight: 600; text-align: center; line-height: 1.2; margin-top: 1px; }
+    .tts .on { border-color: var(--wn-accent); background: color-mix(in srgb, var(--wn-accent) 9%, transparent); }
+    .tts .uni.on::after, .tts .t4.on::after { content: '✓'; position: absolute; top: -8px; right: -6px; width: 22px; height: 22px; border-radius: 50%; background: var(--wn-accent); color: var(--wn-bg); font-size: 12px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+    .tts .fills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .tts .fill { padding: 12px 6px 10px; font-size: 13px; font-weight: 700; }
+    .tts .fill i { display: block; width: 44px; height: 76px; border-radius: 9px; margin-bottom: 8px; box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 3px 6px rgba(0,0,0,.12); position: relative; overflow: hidden; }
+    .tts .fill i::before { content: ''; position: absolute; left: 6px; right: 6px; top: 12px; height: 18px; border-radius: 4px; background: rgba(255,255,255,.35); }
+    .tts .fill i::after { content: ''; position: absolute; left: 6px; right: 6px; top: 40px; height: 26px; border-radius: 4px; background: rgba(255,255,255,.85); }
+    .tts .fill small { font-size: 11px; color: var(--wn-sub); font-weight: 600; margin-top: 1px; text-align: center; }
+    .tts .note { font-size: 13px; color: var(--wn-sub); margin: 12px 6px 0; line-height: 1.4; }
+    .tts .teams4 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .tts .t4 { padding: 16px 6px 12px; gap: 6px; font-size: 15px; font-weight: 700; }
+    .tts .t4 img { width: 64px; height: 64px; object-fit: contain; }
+    .tts .classic { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: 14px; background: rgba(127,127,127,.09); border: 2px solid transparent; color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer; margin-top: 14px; }
+    .tts .classic i { width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(180deg, #12a150, #075c2c); display: block; flex: none; }
+    .tts .classic small { display: block; color: var(--wn-sub); font-size: 13px; font-weight: 500; }
   </style>
 </head>
 <body>
@@ -499,11 +663,15 @@
         <div class="wn-foot"><button class="wn-go" id="wn-go">Continue</button></div>
       </div>
     </div>
+    <div class="wn-scrim tts" id="tt" hidden>
+      <div class="wn sheet" id="tt-card" role="dialog" aria-modal="true" aria-label="Team Theme"></div>
+    </div>
     <nav class="menu" id="menu" aria-hidden="true">
       <div class="menu-head">Pick <span>’Em</span> 🏈</div>
       <button data-section="pickem"><span class="mi">🏈</span>Weekly Pick ’Em</button>
       <button data-section="ou"><span class="mi">📊</span>Over/Unders</button>
       <button data-section="history"><span class="mi">📜</span>History</button>
+      <button data-tt></button>
       <button data-whatsnew><span class="mi">✨</span>What’s new</button>
       <button data-share><span class="mi">📲</span>Share or Download App</button>
       <button class="darkrow" id="dark-toggle" role="switch" aria-checked="false"><span class="mi">🌙</span>Dark mode<span class="sw"></span></button>
@@ -651,7 +819,7 @@
         state.data = out; state.type = out.type; state.week = out.week;
         if (out.type === out.current.type && out.week === out.current.week) localStorage.setItem('pe:data', JSON.stringify(out));
         render();
-        if (!state.wnShown) { state.wnShown = true; showWhatsNew(false); }
+        if (!state.wnShown) { state.wnShown = true; showWhatsNew(false); maybeAskTheme(); }
         pollLive(state.pgWeek !== out.type + '-' + out.week);
         state.pgWeek = out.type + '-' + out.week;
         loadPregame();
@@ -716,6 +884,7 @@
       else if (state.section === 'history') renderHistory();
       else if (state.view === 'picks') renderPicks();
       else renderStandings();
+      ttBand();
     }
 
     function streakText(n) {
@@ -1474,6 +1643,7 @@
       localStorage.setItem('pe:dark', on ? '1' : '0');
       $('dark-toggle').setAttribute('aria-checked', String(on));
       document.querySelector('meta[name="theme-color"]').setAttribute('content', on ? '#0a3119' : '#12a150');
+      applyTheme();
     }
     setDark(document.documentElement.classList.contains('dark'));
     $('dark-toggle').onclick = () => setDark(!document.documentElement.classList.contains('dark'));
@@ -1484,6 +1654,7 @@
     // Add new entries at the top with the next id. Each phone remembers the newest id it has seen
     // and shows anything newer once, after sign-in. Everything is also in the menu under "What's new".
     const WHATS_NEW = [
+      { id: 8, ic: 'jersey', title: 'Team Themes', text: 'Dress the app in your team’s real uniform: Home, Away, Alternate or Throwback. Eagles, Falcons, Bengals and Giants to start. Find it in the menu.' },
       { id: 7, ic: 'share', title: 'Share the app', text: 'Share or Download App in the menu: send friends a link or QR code, or put Pick ’Em on your own Home Screen.' },
       { id: 6, ic: 'search', title: 'Preview before you pick', text: 'Upcoming games show ESPN’s spread and win probability. Tap Preview for injuries, weather, recent form and season stats.' },
       { id: 5, ic: 'moon', title: 'Dark mode', text: 'Night-game green. Turn it on from the menu.' },
@@ -1492,7 +1663,7 @@
       { id: 2, ic: 'live', title: 'Live scores & game stats', text: 'Scores, down & distance and the last play update every 20 seconds. Tap Game stats for QBs, leaders, scoring plays and more.' },
       { id: 1, ic: 'palette', title: 'Team colors', text: 'Your pick lights up in its team’s colors, with logos that stay easy to see.' },
     ];
-    const WN_ICONS = {"search": "<circle cx='11' cy='11' r='6.5'/><path d='M20 20l-4.2-4.2'/>", "moon": "<path d='M19.5 14.2A7.5 7.5 0 0 1 9.8 4.5a7.5 7.5 0 1 0 9.7 9.7z'/>", "post": "<path d='M6 3.5V11h12V3.5'/><path d='M12 11v9.5'/><path d='M8 20.5h8'/>", "chart": "<path d='M3.5 18.5h17'/><path d='M5 15l4.5-4.5 3.5 3 6-7'/><path d='M15.5 6.5H19V10'/>", "live": "<circle cx='12' cy='12' r='2.2' fill='currentColor' stroke='none'/><path d='M15.8 8.2a5.4 5.4 0 0 1 0 7.6M8.2 15.8a5.4 5.4 0 0 1 0-7.6M18.7 5.3a9.5 9.5 0 0 1 0 13.4M5.3 18.7a9.5 9.5 0 0 1 0-13.4'/>", "palette": "<path d='M12 3.5a8.5 8.5 0 1 0 0 17c1 0 1.5-.7 1.5-1.4 0-.9-.8-1.3-.8-2.1 0-.9.7-1.5 1.7-1.5h2.1a4 4 0 0 0 4-4c0-4.4-3.8-8-8.5-8z'/><circle cx='7.8' cy='11' r='1' fill='currentColor' stroke='none'/><circle cx='10.5' cy='7.3' r='1' fill='currentColor' stroke='none'/><circle cx='15' cy='7.8' r='1' fill='currentColor' stroke='none'/>", "share": "<path d='M12 3.5v11'/><path d='M8.5 7 12 3.5 15.5 7'/><path d='M8 10.5H6.5a1.5 1.5 0 0 0-1.5 1.5v7a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16'/>"};
+    const WN_ICONS = {"jersey": "<path d='M8.5 3.5 6 4.6 2.8 7.4l2 3.6 2-1.2v10.7h10.4V9.8l2 1.2 2-3.6L18 4.6l-2.5-1.1a3.6 3.6 0 0 1-7 0z'/>", "search": "<circle cx='11' cy='11' r='6.5'/><path d='M20 20l-4.2-4.2'/>", "moon": "<path d='M19.5 14.2A7.5 7.5 0 0 1 9.8 4.5a7.5 7.5 0 1 0 9.7 9.7z'/>", "post": "<path d='M6 3.5V11h12V3.5'/><path d='M12 11v9.5'/><path d='M8 20.5h8'/>", "chart": "<path d='M3.5 18.5h17'/><path d='M5 15l4.5-4.5 3.5 3 6-7'/><path d='M15.5 6.5H19V10'/>", "live": "<circle cx='12' cy='12' r='2.2' fill='currentColor' stroke='none'/><path d='M15.8 8.2a5.4 5.4 0 0 1 0 7.6M8.2 15.8a5.4 5.4 0 0 1 0-7.6M18.7 5.3a9.5 9.5 0 0 1 0 13.4M5.3 18.7a9.5 9.5 0 0 1 0-13.4'/>", "palette": "<path d='M12 3.5a8.5 8.5 0 1 0 0 17c1 0 1.5-.7 1.5-1.4 0-.9-.8-1.3-.8-2.1 0-.9.7-1.5 1.7-1.5h2.1a4 4 0 0 0 4-4c0-4.4-3.8-8-8.5-8z'/><circle cx='7.8' cy='11' r='1' fill='currentColor' stroke='none'/><circle cx='10.5' cy='7.3' r='1' fill='currentColor' stroke='none'/><circle cx='15' cy='7.8' r='1' fill='currentColor' stroke='none'/>", "share": "<path d='M12 3.5v11'/><path d='M8.5 7 12 3.5 15.5 7'/><path d='M8 10.5H6.5a1.5 1.5 0 0 0-1.5 1.5v7a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16'/>"};
     function showWhatsNew(all) {
       const seen = +localStorage.getItem('pe:seen') || 0;
       const items = all ? WHATS_NEW : WHATS_NEW.filter((x) => x.id > seen);
@@ -1504,10 +1675,101 @@
     function closeWhatsNew() {
       $('wn').hidden = true;
       localStorage.setItem('pe:seen', String(WHATS_NEW[0].id));
+      maybeAskTheme();
     }
     $('wn-go').onclick = closeWhatsNew;
     $('wn').onclick = (e) => { if (e.target === $('wn')) closeWhatsNew(); };
     document.querySelector('.menu button[data-whatsnew]').onclick = () => { setMenu(false); showWhatsNew(true); };
+
+    // ---------------- Team Themes: picker + applying the theme ----------------
+    function ttJersey(u) {
+      return '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M34 8 L44 5 Q50 13 56 5 L66 8 L92 22 L84 44 L74 39 L74 95 L26 95 L26 39 L16 44 L8 22 Z" fill="' + u.jersey + '" stroke="' + (u.jersey === '#fff' ? '#d5d9dc' : 'rgba(0,0,0,.25)') + '" stroke-width="1.5" stroke-linejoin="round"/>' +
+        '<path d="M12.5 30.5 L22 35 M10.8 34.6 L20.2 39.2 M87.5 30.5 L78 35 M89.2 34.6 L79.8 39.2" stroke="' + u.trim + '" stroke-width="3"/>' +
+        '<path d="M44 5 Q50 13 56 5" fill="none" stroke="' + u.trim + '" stroke-width="3"/>' +
+        '<text x="50" y="74" text-anchor="middle" font-family="Inter, sans-serif" font-weight="900" font-size="32" fill="' + u.num + '" stroke="' + u.trim + '" stroke-width="1.2">1</text></svg>';
+    }
+    // Puts the logo next to the title and the uniform stripe under the header.
+    function applyTheme() {
+      const s = ttVars();
+      document.querySelectorAll('h1 .tlogo, h1 .twm, .ustripe').forEach((el) => el.remove());
+      const on = !!(s && s.on), T = on && TT[s.team], U = on && T.u[s.u];
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', on ? (U.light && !document.documentElement.classList.contains('dark') ? '#ffffff' : U.t1) : document.documentElement.classList.contains('dark') ? '#0a3119' : '#12a150');
+      const mi = document.querySelector('.menu button[data-tt]');
+      if (mi) mi.innerHTML = '<span class="mi">' + (on ? '<img src="' + TT_LOGO(T) + '" alt="">' : '🏈') + '</span><span>Team Theme<small>' + (on ? esc(T.short + ' · ' + U.label) : 'Off · classic green') + '</small></span><span class="chev">›</span>';
+      if (!on) return;
+      let mark;
+      if (U.wordmark) { mark = document.createElement('span'); mark.className = 'twm'; mark.textContent = U.wordmark; }
+      else { mark = document.createElement('img'); mark.className = 'tlogo'; mark.alt = ''; mark.src = TT_LOGO(T); }
+      $('title').appendChild(mark);
+      const stripe = document.createElement('div'); stripe.className = 'ustripe';
+      if ((s.fill || 'full') === 'top') { stripe.classList.add('band'); document.body.appendChild(stripe); } else document.querySelector('.top').after(stripe);
+      ttBand();
+    }
+    // "Top only": the team colors end just above the Picks / Standings tabs.
+    function ttBand() {
+      if (!document.documentElement.classList.contains('tt-top')) return;
+      const me = $('me'), anchor = me && !me.hidden && !$('app').hidden ? me : document.querySelector('.top');
+      const r = anchor.getBoundingClientRect();
+      document.documentElement.style.setProperty('--band', Math.round(r.bottom + window.scrollY + (anchor === me ? 6 : 14)) + 'px');
+    }
+    window.addEventListener('resize', ttBand);
+
+    const ttSave = (s) => { localStorage.setItem('pe:tt', JSON.stringify(s)); applyTheme(); };
+    let ttView = 'team', ttPrompt = false;
+    function openTT(view, prompt) {
+      ttPrompt = !!prompt;
+      ttView = view || (ttGet() && ttGet().on ? 'uni' : 'team');
+      renderTT(); $('tt').hidden = false;
+    }
+    function closeTT() { $('tt').hidden = true; localStorage.setItem('pe:ttAsked', '1'); }
+    function renderTT() {
+      const s = ttGet() || { on: false, team: '', u: 'home', fill: 'full' };
+      const T = TT[s.team];
+      $('tt').style.setProperty('--sa', T ? T.sa : '#12a150');
+      let body, foot;
+      if (ttView === 'team' || !T) {
+        body = '<div class="wn-top"><h2>Pick your <span>team</span></h2><p>Dress Pick ’Em in your team’s uniform. Only you see it, and you can change it any time from the menu.</p></div>' +
+          '<div class="body"><div class="teams4">' + TT_ORDER.map((k) => '<button class="t4' + (s.on && s.team === k ? ' on' : '') + '" data-team="' + k + '"><img src="' + TT_LOGO(TT[k]) + '" alt="">' + esc(TT[k].short) + '</button>').join('') + '</div>' +
+          '<button class="classic' + (!s.on ? ' on' : '') + '" data-team=""><i></i><span>No team<small>Classic Pick ’Em green</small></span></button></div>';
+        foot = ttPrompt ? '<button class="wn-alt" data-close>Not now</button>' : '<button class="wn-go" data-close>Done</button>';
+      } else {
+        const U = T.u[s.u];
+        const thumb = (bg) => '<i style="background:' + bg + '"></i>';
+        const fills = [['full', 'Whole app', 'Team colors everywhere', 'linear-gradient(180deg,' + U.t1 + ',' + (U.t3 || U.t1) + ')'],
+          ['top', 'Top only', 'Field green below', 'linear-gradient(180deg,' + U.t1 + ' 0 40%, #12a150 40%, #0b7a3b)'],
+          ['accent', 'Accents', 'Field green, team trim', 'linear-gradient(180deg,#12a150,#0b7a3b)']];
+        body = '<div class="wn-top"><h2>Team <span>Theme</span></h2><p>Dress Pick ’Em in your team’s uniform. Only you see it.</p></div><div class="body">' +
+          '<div class="grp"><button class="row" data-toggle role="switch" aria-checked="' + !!s.on + '"><span class="grow">Use Team Theme</span><span class="sw"></span></button>' +
+          '<button class="row" data-change><img src="' + TT_LOGO(T) + '" alt=""><span class="grow">' + esc(T.name) + '<small>Your team</small></span><span class="chev">Change ›</span></button></div>' +
+          '<div class="lbl">Uniform</div><div class="unis">' + Object.keys(T.u).map((k) => '<button class="uni' + (k === s.u ? ' on' : '') + '" data-u="' + k + '">' + ttJersey(T.u[k]) + '<b>' + esc(T.u[k].label) + '</b><span>' + esc(T.u[k].sub) + '</span></button>').join('') + '</div>' +
+          '<div class="lbl">Team colors on</div><div class="fills">' + fills.map(([k, a, sub, bg]) => '<button class="fill' + (k === (s.fill || 'full') ? ' on' : '') + '" data-fill="' + k + '">' + thumb(bg) + a + '<small>' + sub + '</small></button>').join('') + '</div>' +
+          '<p class="note">Dark mode still works: it switches to a night-game version of your uniform.</p></div>';
+        foot = '<button class="wn-go" data-close>Done</button>';
+      }
+      $('tt-card').innerHTML = '<div class="wn-grab"></div>' + body + '<div class="wn-foot">' + foot + '</div>';
+    }
+    $('tt').onclick = (e) => {
+      if (e.target === $('tt')) return closeTT();
+      const b = e.target.closest('button'); if (!b) return;
+      const s = ttGet() || { on: false, team: '', u: 'home', fill: 'full' };
+      if (b.hasAttribute('data-close')) return closeTT();
+      if (b.dataset.team !== undefined) {
+        if (!b.dataset.team) { ttSave(Object.assign(s, { on: false })); return closeTT(); }
+        if (s.team !== b.dataset.team) s.u = 'home';
+        ttSave(Object.assign(s, { on: true, team: b.dataset.team })); ttView = 'uni';
+      } else if (b.hasAttribute('data-toggle')) { if (!s.team) ttView = 'team'; else ttSave(Object.assign(s, { on: !s.on })); }
+      else if (b.hasAttribute('data-change')) ttView = 'team';
+      else if (b.dataset.u) ttSave(Object.assign(s, { on: true, u: b.dataset.u }));
+      else if (b.dataset.fill) ttSave(Object.assign(s, { on: true, fill: b.dataset.fill }));
+      renderTT();
+    };
+    document.querySelector('.menu button[data-tt]').onclick = () => { setMenu(false); openTT(); };
+    // Ask each player once, the next time they open the app (after What's New, if that's showing).
+    function maybeAskTheme() {
+      if (localStorage.getItem('pe:ttAsked') || !state.data || !$('wn').hidden || !$('tt').hidden) return;
+      openTT('team', true);
+    }
+    applyTheme();
 
     // ---------------- Share App + installing to the Home Screen ----------------
     const APP_URL = 'https://vegasgelband.github.io/pick-em/?join';
