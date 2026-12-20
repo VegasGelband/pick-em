@@ -180,6 +180,46 @@
     .whos .me-name { color: var(--gold); }
     .nobody { text-align: center; font-size: 12px; color: var(--muted); padding: 8px 0 2px; font-weight: 600; }
 
+    /* Live game strip: down & distance, last play, win probability. */
+    .team .poss { position: absolute; top: 6px; left: 8px; font-size: 14px; }
+    .situ { margin-top: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(0,0,0,.2); font-size: 13px; line-height: 1.35; }
+    .situ .dd { font-weight: 800; }
+    .situ .dd.rz { color: #ff8a8a; }
+    .situ .lp { color: var(--muted); margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .wpb { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: rgba(255,255,255,.2); margin-top: 7px; }
+    .wpb i { display: block; height: 100%; }
+    .wpl { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-weight: 700; margin-top: 3px; }
+    .mystat { font-weight: 800; }
+    .mystat.up { color: var(--good); } .mystat.down { color: #ffb3b3; }
+    .statbtn { display: block; width: 100%; margin-top: 8px; padding: 10px; border: 0; border-radius: 12px; background: rgba(255,255,255,.14);
+      font-weight: 800; font-size: 14px; cursor: pointer; }
+    .statbtn[aria-expanded="true"] { background: #fff; color: var(--deep); }
+    .stats { margin-top: 8px; padding: 12px; border-radius: 14px; background: rgba(0,0,0,.22); font-size: 14px; }
+    .stats h4 { margin: 14px 0 6px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+    .stats h4:first-child { margin-top: 0; }
+    .tstat { display: grid; grid-template-columns: 1fr auto 1fr; gap: 2px 10px; font-variant-numeric: tabular-nums; }
+    .tstat .v { font-weight: 800; } .tstat .v.r { text-align: right; } .tstat .k { color: var(--muted); font-size: 12px; text-align: center; align-self: center; }
+    .tstat .hd { display: flex; align-items: center; gap: 6px; font-weight: 800; } .tstat .hd.r { justify-content: flex-end; }
+    .tstat img { width: 22px; height: 22px; }
+    .qb { display: grid; grid-template-columns: 44px 1fr; gap: 4px 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+    .qb:first-of-type { border-top: 0; }
+    .qb img { width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.85); object-fit: cover; grid-row: span 2; }
+    .qb .qn { font-weight: 800; } .qb .qn small { color: var(--muted); font-weight: 700; margin-left: 4px; }
+    .qb .ql { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .chips { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 4px; }
+    .chip { border-radius: 10px; padding: 6px 4px; text-align: center; background: rgba(255,255,255,.1); }
+    .chip b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+    .chip small { display: block; font-size: 10px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+    .chip.hi { background: rgba(93,255,155,.22); } .chip.lo { background: rgba(255,107,107,.22); }
+    .lead { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; font-size: 13px; }
+    .lead span:first-child { color: var(--muted); }
+    .scp { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; padding: 5px 0; font-size: 13px; border-top: 1px solid var(--line); align-items: center; }
+    .scp:first-of-type { border-top: 0; }
+    .scp img { width: 20px; height: 20px; } .scp .sc2 { font-weight: 800; font-variant-numeric: tabular-nums; }
+    .srcs { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; font-size: 13px; }
+    .srcs a { color: #fff; font-weight: 700; }
+    .fine { color: var(--muted); font-size: 12px; margin-top: 6px; }
+
     /* Standings */
     .board { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
     .row { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
@@ -335,7 +375,7 @@
 
     const state = {
       token: localStorage.getItem('pe:token') || '', data: null, view: 'picks', type: 0, week: 0,
-      open: new Set(), saving: {}, ou: null, credential: '', section: 'pickem',
+      open: new Set(), saving: {}, live: {}, statsOpen: new Set(), sum: {}, adv: {}, ou: null, credential: '', section: 'pickem',
     };
 
     async function api(action, payload) {
@@ -437,6 +477,7 @@
         state.data = out; state.type = out.type; state.week = out.week;
         if (out.type === out.current.type && out.week === out.current.week) localStorage.setItem('pe:data', JSON.stringify(out));
         render();
+        pollLive();
       } catch (err) {
         if (!state.token) return;
         if (!state.data) { $('status').hidden = false; $('status').textContent = 'Couldn’t load: ' + err.message; }
@@ -445,7 +486,7 @@
     }
 
     function goWeek(type, week) {
-      state.type = type; state.week = week; state.open.clear();
+      state.type = type; state.week = week; state.open.clear(); state.statsOpen.clear();
       patch($('view'), '<div class="status">Loading…</div>');
       load();
     }
@@ -524,13 +565,17 @@
 
     function gameHtml(g) {
       const d = state.data;
+      g = withLive(g);
       const picks = d.picks[g.id] || {};
       const my = picks[d.me] || '';
       const locked = started(g);
       const time = new Date(g.t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
       const left = g.st === 'pre' ? time + (g.tv ? ' · ' + esc(g.tv) : '') : g.st === 'in' ? '<span class="live">● ' + esc(g.detail) + '</span>' : esc(g.detail || 'Final');
       const lockAt = Date.parse(g.t) + 10 * 60 * 1000;
-      const right = locked ? '🔒 Locked' : Date.now() >= Date.parse(g.t) ? '⏳ Locks at ' + new Date(lockAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
+      const sa = +g.a.score || 0, sh = +g.h.score || 0;
+      const myLead = !my ? null : (my === g.a.ab ? sa - sh : sh - sa);
+      const right = g.st === 'in' && my ? (myLead > 0 ? '<span class="mystat up">Your pick is ahead 👍</span>' : myLead < 0 ? '<span class="mystat down">Your pick is behind 😬</span>' : '<span class="mystat">Your pick is tied 🤝</span>') :
+        locked ? '🔒 Locked' : Date.now() >= Date.parse(g.t) ? '⏳ Locks at ' + new Date(lockAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
 
       // Teams whose logo blends into their main color get their other team color as the picked fill.
       const PICK_STYLE = { LAR: { bg: '#FFD100', ink: '#003594' }, NYG: { bg: '#A71930', ink: '#fff' }, CHI: { bg: '#C83803', ink: '#fff' }, IND: { bg: '#A2AAAD', ink: '#002C5F' } };
@@ -543,6 +588,7 @@
         const tc = ps ? ps.bg : s.color && s.color !== '#000000' && s.color !== '#ffffff' ? s.color : '#1f7a45';
         return '<button class="' + cls.join(' ') + '" style="--tc:' + esc(tc) + (ps ? ';--ti:' + ps.ink : '') + '" data-g="' + esc(g.id) + '" data-t="' + esc(s.ab) + '"' + (locked ? ' disabled' : '') +
           ' aria-pressed="' + (my === s.ab) + '">' +
+          (g.st === 'in' && g.poss === s.ab ? '<span class="poss" title="Has the ball">🏈</span>' : '') +
           (s.logo ? '<img src="' + esc(s.logo) + '" alt="" loading="lazy">' : '') +
           '<span class="nm">' + esc(s.name) + '</span>' +
           (g.st !== 'pre' ? '<span class="sc">' + esc(s.score) + '</span>' : '<span class="rc">' + esc(s.rec) + '</span>') +
@@ -571,7 +617,198 @@
       }
 
       return '<div class="game"><div class="ghead"><span>' + left + '</span><span>' + right + '</span></div>' +
-        '<div class="teams">' + teamBtn(g.a) + '<span class="at">@</span>' + teamBtn(g.h) + '</div>' + crowd + '</div>';
+        '<div class="teams">' + teamBtn(g.a) + '<span class="at">@</span>' + teamBtn(g.h) + '</div>' + situHtml(g) + crowd + statsHtml(g) + '</div>';
+    }
+
+    // ---------------- Live scores (straight from ESPN, every 20 seconds while games are on) ----------------
+    const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/';
+    // A game with the latest score, clock and situation laid over what the server sent.
+    function withLive(g) {
+      const L = state.live[g.id];
+      if (!L) return g;
+      return Object.assign({}, g, L.g, { a: Object.assign({}, g.a, { score: L.as }), h: Object.assign({}, g.h, { score: L.hs }) });
+    }
+    function liveSoon(g) {
+      const m = withLive(g), t = Date.parse(g.t);
+      return m.st === 'in' || (m.st === 'pre' && Date.now() >= t - 2 * 60000 && Date.now() < t + 6 * 3600000);
+    }
+    let polling = false;
+    async function pollLive(force) {
+      const d = state.data;
+      if (polling || !d || !d.season || document.hidden || state.section !== 'pickem') return;
+      if (!force && !d.games.some(liveSoon)) return;
+      polling = true;
+      try {
+        const res = await fetch(ESPN + 'scoreboard?dates=' + d.season + '&seasontype=' + d.type + '&week=' + d.week);
+        if (!res.ok) return;
+        const sb = await res.json();
+        if (state.data !== d && (state.data.type !== d.type || state.data.week !== d.week)) return;
+        (sb.events || []).forEach((ev) => {
+          const c = (ev.competitions || [])[0] || {};
+          const side = (ha) => (c.competitors || []).find((t) => t.homeAway === ha) || {};
+          const A = side('away'), H = side('home');
+          const st = (ev.status || {}).type || {};
+          const sit = c.situation || {};
+          const abById = {}; [A, H].forEach((x) => { if (x.team) abById[x.team.id] = x.team.abbreviation; });
+          let w = '';
+          if (st.state === 'post' && st.completed) w = A.winner ? (A.team || {}).abbreviation : H.winner ? (H.team || {}).abbreviation : 'TIE';
+          const prob = (sit.lastPlay || {}).probability;
+          state.live[String(ev.id)] = {
+            as: A.score == null ? '' : String(A.score), hs: H.score == null ? '' : String(H.score),
+            g: {
+              st: st.state || 'pre', detail: st.shortDetail || '', w,
+              poss: abById[sit.possession] || '', dd: sit.downDistanceText || '', rz: !!sit.isRedZone,
+              last: ((sit.lastPlay || {}).text || '').trim(),
+              wph: prob && prob.homeWinPercentage != null ? prob.homeWinPercentage : null,
+            },
+          };
+        });
+        if (state.view === 'picks') renderPicks();
+        // Keep any open stats panels for live games fresh too.
+        state.statsOpen.forEach((id) => { const g = d.games.find((x) => x.id === id); if (g && withLive(g).st === 'in') loadStats(id, true); });
+      } catch (e) { /* try again next time */ } finally { polling = false; }
+    }
+
+    function situHtml(g) {
+      if (g.st !== 'in') return '';
+      let html = '';
+      if (g.dd) html += '<div class="dd' + (g.rz ? ' rz' : '') + '">' + (g.poss ? esc(g.poss) + ' ball · ' : '') + esc(g.dd) + (g.rz ? ' · red zone 🚨' : '') + '</div>';
+      if (g.last) html += '<div class="lp">' + esc(g.last) + '</div>';
+      if (g.wph != null) {
+        const h = Math.round(g.wph * 100), a = 100 - h;
+        const col = (s, fb) => s.color && s.color !== '#000000' && s.color !== '#ffffff' ? s.color : fb;
+        html += '<div class="wpb"><i style="width:' + a + '%;background:' + esc(col(g.a, '#7aa2f7')) + '"></i><i style="width:' + h + '%;background:' + esc(col(g.h, '#f7768e')) + '"></i></div>' +
+          '<div class="wpl"><span>' + esc(g.a.ab) + ' ' + a + '%</span><span>Win probability</span><span>' + esc(g.h.ab) + ' ' + h + '%</span></div>';
+      }
+      return html ? '<div class="situ">' + html + '</div>' : '';
+    }
+
+    // ---------------- Game stats: ESPN box score + rbsdm.com advanced QB numbers ----------------
+    // rbsdm (nflverse) names a game like 2026_15_SEA_PHI and spells two teams differently from ESPN.
+    const NFLVERSE = { WSH: 'WAS', LAR: 'LA' };
+    function rbsdmId(g) {
+      const d = state.data;
+      const wk = d.type === 3 ? ({ 1: 19, 2: 20, 3: 21, 5: 22 })[d.week] : d.week;
+      const ab = (x) => NFLVERSE[x] || x;
+      return d.season + '_' + String(wk).padStart(2, '0') + '_' + ab(g.a.ab) + '_' + ab(g.h.ab);
+    }
+    const https = (u) => /^https:\/\//.test(u || '') ? u : '';
+
+    async function loadStats(id, quiet) {
+      const d = state.data;
+      const g = d.games.find((x) => x.id === id);
+      if (!g) return;
+      const sum = state.sum[id] = state.sum[id] || {};
+      if (!quiet) sum.loading = true;
+      const getSum = fetch(ESPN + 'summary?event=' + encodeURIComponent(id)).then((r) => r.json()).then((j) => {
+        state.sum[id] = { data: trimSummary(j), at: Date.now() };
+      }).catch(() => { if (!state.sum[id].data) state.sum[id] = { error: true }; });
+      const adv = state.adv[id];
+      const getAdv = state.noAdv || (adv && adv.final) ? Promise.resolve() : api('adv', { game: rbsdmId(g) }).then((out) => {
+        state.adv[id] = out;
+      }).catch((err) => {
+        if (/Unknown action/.test(err.message)) state.noAdv = true;
+        else if (!state.adv[id]) state.adv[id] = { missing: true };
+      });
+      await Promise.all([getSum, getAdv]);
+      if (state.view === 'picks' && state.section === 'pickem') renderPicks();
+    }
+
+    function trimSummary(j) {
+      const box = j.boxscore || {};
+      const teams = (box.teams || []).map((t) => {
+        const m = {}; (t.statistics || []).forEach((s) => (m[s.label] = s.displayValue));
+        return { ab: (t.team || {}).abbreviation, logo: (t.team || {}).logo, m };
+      });
+      const players = {};
+      (box.players || []).forEach((p) => {
+        const ab = (p.team || {}).abbreviation;
+        const cats = {};
+        (p.statistics || []).forEach((c) => {
+          cats[c.name] = (c.athletes || []).map((a) => {
+            const st = {}; (c.labels || []).forEach((l, i) => (st[l] = (a.stats || [])[i]));
+            return { name: (a.athlete || {}).displayName || '', head: ((a.athlete || {}).headshot || {}).href || '', st };
+          });
+        });
+        players[ab] = cats;
+      });
+      const scoring = (j.scoringPlays || []).map((s) => ({
+        q: (s.period || {}).number, clock: (s.clock || {}).displayValue, ab: (s.team || {}).abbreviation, logo: (s.team || {}).logo,
+        text: s.text, as: s.awayScore, hs: s.homeScore,
+      }));
+      return { teams, players, scoring };
+    }
+
+    function statsHtml(g) {
+      if (g.st === 'pre') return '';
+      const open = state.statsOpen.has(g.id);
+      let html = '<button class="statbtn" data-g="' + esc(g.id) + '" aria-expanded="' + open + '">' + (open ? 'Hide stats ▴' : '📊 Game stats & QBs') + '</button>';
+      if (!open) return html;
+      const S = state.sum[g.id] || {};
+      if (!S.data) return html + '<div class="stats">' + (S.error ? 'Couldn’t load stats from ESPN. Try again in a bit.' : 'Loading stats…') + '</div>';
+      const s = S.data;
+      const ta = s.teams.find((t) => t.ab === g.a.ab) || s.teams[0] || { m: {} };
+      const th = s.teams.find((t) => t.ab === g.h.ab) || s.teams[1] || { m: {} };
+      let out = '<h4>Team stats</h4><div class="tstat">' +
+        '<div class="hd">' + (https(g.a.logo) ? '<img src="' + esc(g.a.logo) + '" alt="">' : '') + esc(g.a.ab) + '</div><div></div>' +
+        '<div class="hd r">' + esc(g.h.ab) + (https(g.h.logo) ? '<img src="' + esc(g.h.logo) + '" alt="">' : '') + '</div>';
+      [['Total Yards', 'Total yards'], ['Passing', 'Passing yards'], ['Rushing', 'Rushing yards'], ['Yards per Play', 'Yards per play'],
+        ['Turnovers', 'Turnovers'], ['3rd down efficiency', '3rd downs'], ['Sacks-Yards Lost', 'Sacked'], ['Penalties', 'Penalties'], ['Possession', 'Possession']]
+        .forEach(([k, label]) => {
+          if (ta.m[k] == null && th.m[k] == null) return;
+          out += '<div class="v">' + esc(ta.m[k] || '–') + '</div><div class="k">' + label + '</div><div class="v r">' + esc(th.m[k] || '–') + '</div>';
+        });
+      out += '</div>';
+
+      // Quarterbacks: ESPN's box score line plus rbsdm's EPA/CPOE numbers, matched by last name.
+      const adv = state.adv[g.id] || {};
+      const advQbs = (adv.qbs || []).slice();
+      let qbs = '';
+      [g.a, g.h].forEach((t) => {
+        ((s.players[t.ab] || {}).passing || []).forEach((p) => {
+          const st = p.st;
+          const att = +String(st['C/ATT'] || '0/0').split('/')[1] || 0;
+          const last = p.name.replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/i, '').split(' ').pop();
+          const ai = advQbs.findIndex((q) => q.team === (NFLVERSE[t.ab] || t.ab) && q.name.split('.').pop() === last);
+          const a = ai >= 0 ? advQbs.splice(ai, 1)[0] : null;
+          if (!att && !a) return;
+          qbs += qbHtml(p.name, t.ab, p.head, (st['C/ATT'] || '') + ' · ' + (st.YDS || 0) + ' yds · ' + (st.TD || 0) + ' TD · ' + (st.INT || 0) + ' INT' +
+            (st.QBR && st.QBR !== '--' ? ' · QBR ' + st.QBR : '') + (st.RTG ? ' · Rating ' + st.RTG : ''), a);
+        });
+      });
+      advQbs.forEach((a) => { qbs += qbHtml(a.name, a.team, '', '', a); });
+      if (qbs) out += '<h4>Quarterbacks</h4>' + qbs;
+      if (state.noAdv) out += '<div class="fine">Advanced QB numbers (EPA, CPOE) show up here after the next backend update.</div>';
+      else if (adv.missing && g.st === 'in') out += '<div class="fine">Advanced QB numbers appear a few plays in.</div>';
+      else if (adv.qbs) out += '<div class="fine">EPA/play: points added per dropback vs. an average play. CPOE: completion % above expected. aDoT: average throw depth. Green = well above average, red = well below.</div>';
+
+      // Top rusher and receiver for each team.
+      let leads = '';
+      [g.a, g.h].forEach((t) => {
+        const P = s.players[t.ab] || {};
+        const r = (P.rushing || [])[0], c = (P.receiving || [])[0];
+        if (r) leads += '<div class="lead"><span>' + esc(t.ab) + ' rushing</span><span>' + esc(r.name) + ' · ' + esc(r.st.CAR) + ' car, ' + esc(r.st.YDS) + ' yds' + (+r.st.TD ? ', ' + esc(r.st.TD) + ' TD' : '') + '</span></div>';
+        if (c) leads += '<div class="lead"><span>' + esc(t.ab) + ' receiving</span><span>' + esc(c.name) + ' · ' + esc(c.st.REC) + ' rec, ' + esc(c.st.YDS) + ' yds' + (+c.st.TD ? ', ' + esc(c.st.TD) + ' TD' : '') + '</span></div>';
+      });
+      if (leads) out += '<h4>Leaders</h4>' + leads;
+
+      if (s.scoring.length) {
+        out += '<h4>Scoring</h4>' + s.scoring.map((p) => '<div class="scp">' + (https(p.logo) ? '<img src="' + esc(p.logo) + '" alt="">' : '<span>' + esc(p.ab) + '</span>') +
+          '<span>Q' + esc(p.q) + ' ' + esc(p.clock) + ' · ' + esc(p.text) + '</span><span class="sc2">' + esc(p.as) + '–' + esc(p.hs) + '</span></div>').join('');
+      }
+      out += '<div class="srcs"><a href="https://www.espn.com/nfl/game/_/gameId/' + encodeURIComponent(g.id) + '" target="_blank" rel="noopener">ESPN Gamecast ↗</a>' +
+        '<a href="https://rbsdm.com/box_scores/#' + encodeURIComponent(rbsdmId(g)) + '/stats" target="_blank" rel="noopener">rbsdm advanced box score ↗</a></div>';
+      return html + '<div class="stats">' + out + '</div>';
+    }
+
+    function qbHtml(name, team, head, line, a) {
+      const sign = (n, dp) => n == null ? '–' : (n > 0 ? '+' : '') + Number(n).toFixed(dp);
+      const chip = (v, label, p) => '<div class="chip' + (p == null ? '' : p >= 60 ? ' hi' : p <= 40 ? ' lo' : '') + '"><b>' + v + '</b><small>' + label + '</small></div>';
+      return '<div class="qb">' + (https(head) ? '<img src="' + esc(head) + '" alt="" loading="lazy">' : '<img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">') +
+        '<div class="qn">' + esc(name) + '<small>' + esc(team) + '</small></div>' +
+        '<div class="ql">' + esc(line || (a ? a.plays + ' plays' : '')) + '</div>' +
+        (a ? '<div class="chips">' + chip(sign(a.epa, 2), 'EPA/play', a.epaP) + chip(sign(a.cpoe, 1), 'CPOE', a.cpoeP) + chip(a.adot == null ? '–' : Number(a.adot).toFixed(1), 'aDoT', a.adotP) +
+          chip(a.xqbr == null ? '–' : Math.round(a.xqbr), 'xQBR', a.xqbrP) + '</div>' : '') + '</div>';
     }
 
     // Tap a team to pick it; tap it again to clear. Saved right away, undone if the save fails.
@@ -759,6 +996,13 @@
         state.open.has(id) ? state.open.delete(id) : state.open.add(id);
         return renderPicks();
       }
+      const sb = e.target.closest('.statbtn');
+      if (sb) {
+        const id = sb.dataset.g;
+        if (state.statsOpen.has(id)) state.statsOpen.delete(id);
+        else { state.statsOpen.add(id); loadStats(id); }
+        return renderPicks();
+      }
     });
 
     // Hamburger menu: Weekly Pick 'Em, Over/Unders, History.
@@ -777,7 +1021,8 @@
 
     // Keep scores and pick counts fresh while the page is open.
     setInterval(() => { if (!document.hidden && state.data && !Object.values(state.saving).some(Boolean)) load(true); }, 60000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && state.data) load(true); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && state.data) { load(true); pollLive(); } });
+    setInterval(() => pollLive(), 20000);
 
     if (state.token) load(); else showSignIn();
   </script>

@@ -62,7 +62,7 @@ function doGet() {
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    const handlers = { signin: signIn_, emailcode: emailCode_, emailverify: emailVerify_, week: getWeek_, pick: savePick_, signout: signOut_, ou: getOU_, history: getHistory_ };
+    const handlers = { signin: signIn_, emailcode: emailCode_, emailverify: emailVerify_, week: getWeek_, pick: savePick_, signout: signOut_, ou: getOU_, history: getHistory_, adv: getAdvanced_ };
     const fn = handlers[body.action];
     if (!fn) throw new Error('Unknown action.');
     return json_(Object.assign({ ok: true }, fn(body)));
@@ -320,6 +320,37 @@ function readPicks_() {
     if (!x[3] || !x[5]) continue;
     out.push({ season: +x[0], type: +x[1], week: +x[2], gameId: String(x[3]), player: String(x[4]), team: String(x[5]) });
   }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Advanced QB stats from rbsdm.com (built on nflverse play-by-play). The site's
+// game files can't be read from the browser directly, so the app asks for them here.
+// Only the quarterback numbers are passed on. Live games are cached 60 seconds,
+// finished ones 6 hours.
+
+function getAdvanced_(body) {
+  player_(body.token);
+  const id = String(body.game || '');
+  if (!/^\d{4}_\d{2}_[A-Z]{2,3}_[A-Z]{2,3}$/.test(id)) throw new Error('Unknown game.');
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('adv_' + id);
+  if (hit) return JSON.parse(hit);
+  const res = UrlFetchApp.fetch('https://rbsdm.com/box_scores/games/' + id + '.json', { muteHttpExceptions: true, followRedirects: true });
+  let out;
+  if (res.getResponseCode() !== 200) out = { missing: true };
+  else {
+    const g = JSON.parse(res.getContentText());
+    const num = (v) => (v == null || v === '' || isNaN(+v) ? null : +v);
+    // Each row: name, team, plays, EPA/play, pct, color, total EPA, pct, color, aDoT, pct, color, CMP%, xCMP%, CPOE, pct, color, xQBR, pct, color
+    const qbs = (g.qbs || []).map((r) => ({
+      name: String(r[0] || ''), team: String(r[1] || ''), plays: num(r[2]),
+      epa: num(r[3]), epaP: num(r[4]), tot: num(r[6]), adot: num(r[9]), adotP: num(r[10]),
+      cmp: num(r[12]), xcmp: num(r[13]), cpoe: num(r[14]), cpoeP: num(r[15]), xqbr: num(r[17]), xqbrP: num(r[18]),
+    }));
+    out = { qbs, final: g.final === true, status: String(g.status || '') };
+  }
+  cache.put('adv_' + id, JSON.stringify(out), out.final ? 21600 : 60);
   return out;
 }
 
