@@ -400,7 +400,15 @@
     .inj .st-O { background: var(--bad); } .inj .st-D { background: #ff9f43; color: #3a1d00; } .inj .st-Q { background: var(--gold); color: var(--gold-ink); }
     .form { display: flex; align-items: center; justify-content: space-between; padding: 4px 0; }
     .form .fn { display: flex; align-items: center; gap: 6px; font-weight: 800; } .form .fn img { width: 22px; height: 22px; }
-    .form .fr { display: flex; gap: 4px; }
+    .form .fr { display: flex; gap: 5px; align-items: flex-start; }
+    .form .fr .g { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 34px; }
+    .form .fr .g.last { gap: 6px; }
+    .form .fr .g small { font-size: 9px; font-weight: 800; color: var(--muted); letter-spacing: .02em; }
+    .form .fr .g.last i { box-shadow: 0 0 0 2px var(--bg, #0b2e1a), 0 0 0 4px #fff; }
+    .form .fr .g.last small { color: #fff; }
+    .l5h { display: flex; justify-content: space-between; align-items: baseline; }
+    .l5h span { font-size: 10px; letter-spacing: .06em; color: var(--muted); } .l5h b { color: #fff; }
+    .form { padding: 6px 0; }
     .form .fr i { width: 26px; height: 26px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-style: normal; font-weight: 900; font-size: 12px; background: rgba(255,255,255,.15); }
     .form .fr i.rW { background: var(--good); color: #003b18; } .form .fr i.rL { background: var(--bad); }
     .lead2 { display: grid; grid-template-columns: 112px 1fr; text-align: left; gap: 8px; padding: 5px 0; font-size: 13px; border-top: 1px solid var(--line); }
@@ -1343,7 +1351,7 @@
       });
       const last5 = {};
       (j.lastFiveGames || []).forEach((t) => {
-        last5[(t.team || {}).abbreviation] = (t.events || []).map((e) => ({ r: e.gameResult, at: e.atVs, opp: (e.opponent || {}).abbreviation, score: e.score }));
+        last5[(t.team || {}).abbreviation] = (t.events || []).map((e) => ({ r: e.gameResult, at: e.atVs, opp: (e.opponent || {}).abbreviation, score: e.score, d: e.gameDate || '' }));
       });
       const leaders = {};
       (j.leaders || []).forEach((t) => {
@@ -1400,10 +1408,12 @@
       });
 
       // Recent form
-      out += '<h4>Last 5 games</h4>';
+      // Oldest on the left, most recent on the right (and highlighted), with the opponent under each.
+      out += '<h4 class="l5h">Last 5 games<span>Oldest <b>→</b> Latest</span></h4>';
       T.forEach((t) => {
-        const l5 = P.last5[t.ab] || [];
-        out += '<div class="form"><span class="fn">' + logo(t) + esc(t.ab) + '</span><span class="fr">' + (l5.length ? l5.slice().reverse().map((e) => '<i class="r' + esc(e.r) + '" title="' + esc(e.at + ' ' + e.opp + ' ' + e.score) + '">' + esc(e.r) + '</i>').join('') : '–') + '</span></div>';
+        const l5 = (P.last5[t.ab] || []).slice().sort((x, y) => String(x.d).localeCompare(String(y.d)));
+        out += '<div class="form"><span class="fn">' + logo(t) + esc(t.ab) + '</span><span class="fr">' + (l5.length ? l5.map((e, i) =>
+          '<span class="g' + (i === l5.length - 1 ? ' last' : '') + '"><i class="r' + esc(e.r) + '" title="' + esc(e.at + ' ' + e.opp + ' ' + e.score) + '">' + esc(e.r) + '</i><small>' + (e.at === '@' ? '@' : '') + esc(e.opp) + '</small></span>').join('') : '–') + '</span></div>';
       });
 
       // Season leaders
