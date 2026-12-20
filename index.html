@@ -1038,7 +1038,6 @@
       let html = '';
       if (P && P.pred) html += wpHtml(Object.assign({}, g, { wph: P.pred }), 'ESPN win probability');
       const chips = [];
-      if (g.ou != null) chips.push('O/U ' + esc(g.ou));
       if (g.indoor) chips.push('🏟️ Indoors');
       else if (g.wx) chips.push(wxIcon(g.wx.d) + ' ' + esc(g.wx.t) + '°' + (P && P.gust ? ' · 💨 ' + esc(P.gust) + ' mph' : ''));
       if (P && P.outs) chips.push('🚑 ' + P.outs + ' out');
@@ -1127,7 +1126,6 @@
       const L = parseLine(g);
       const odds = [];
       if (L) odds.push(L.n ? esc(L.fav) + ' −' + L.n : 'Pick ’em');
-      if (g.ou != null) odds.push('O/U ' + esc(g.ou));
       if (P.ml.a && P.ml.h) odds.push('ML ' + esc(g.a.ab) + ' ' + esc(P.ml.a) + ' / ' + esc(g.h.ab) + ' ' + esc(P.ml.h));
       if (odds.length) out += '<h4>The line</h4><div class="pline">' + odds.map((o) => '<span>' + o + '</span>').join('') + '</div>';
 
