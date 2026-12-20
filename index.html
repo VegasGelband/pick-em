@@ -1126,7 +1126,6 @@
       const L = parseLine(g);
       const odds = [];
       if (L) odds.push(L.n ? esc(L.fav) + ' −' + L.n : 'Pick ’em');
-      if (P.ml.a && P.ml.h) odds.push('ML ' + esc(g.a.ab) + ' ' + esc(P.ml.a) + ' / ' + esc(g.h.ab) + ' ' + esc(P.ml.h));
       if (odds.length) out += '<h4>The line</h4><div class="pline">' + odds.map((o) => '<span>' + o + '</span>').join('') + '</div>';
 
       // Where & weather
