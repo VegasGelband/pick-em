@@ -934,8 +934,12 @@
       // Live games jump to the top; everything else keeps its day + kickoff order.
       const live = d.games.filter((g) => withLive(g).st === 'in');
       if (live.length) html += '<div class="day livehdr"><i></i>Live now</div>' + live.map(gameHtml).join('');
+      // On Mondays, that night's game(s) come next, right under anything live.
+      const now = new Date(), sameDay = (t) => t.getFullYear() === now.getFullYear() && t.getMonth() === now.getMonth() && t.getDate() === now.getDate();
+      const mnf = now.getDay() === 1 ? d.games.filter((g) => !live.includes(g) && sameDay(new Date(g.t))) : [];
+      if (mnf.length) html += '<div class="day">Monday Night Football</div>' + mnf.map(gameHtml).join('');
       d.games.forEach((g) => {
-        if (live.includes(g)) return;
+        if (live.includes(g) || mnf.includes(g)) return;
         const t = new Date(g.t);
         const day = t.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
         if (day !== lastDay) { html += '<div class="day">' + esc(day) + '</div>'; lastDay = day; }
@@ -1782,6 +1786,7 @@
     // Add new entries at the top with the next id. Each phone remembers the newest id it has seen
     // and shows anything newer once, after sign-in. Everything is also in the menu under "What's new".
     const WHATS_NEW = [
+      { id: 11, ic: 'live', title: 'Monday night up top', text: 'On Mondays, that night’s game sits at the top of the week so it’s easy to find.' },
       { id: 10, ic: 'chart', title: 'Advanced stats', text: 'Previews show each offense vs. the other defense ranked by EPA per play, plus QB season ranks. Live and final games add rbsdm efficiency and QB numbers.' },
       { id: 9, ic: 'live', title: 'Live games up top', text: 'Games in progress jump to a Live now section at the top of the week, then drop back into place when they end.' },
       { id: 8, ic: 'jersey', title: 'Team Themes', text: 'Dress the app in your team’s real uniform: Home, Away, Alternate or Throwback. Eagles, Falcons, Bengals and Giants to start. Find it in the menu.' },
