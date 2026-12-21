@@ -383,6 +383,26 @@
     .chip small { display: block; font-size: 10px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
     .chip.hi { background: rgba(93,255,155,.22); } .chip.lo { background: rgba(255,107,107,.22); }
     .lead { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; font-size: 13px; }
+    /* rbsdm efficiency: matchups, ranks and per-game EPA */
+    .rk { display: inline-block; min-width: 30px; padding: 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 800; text-align: center; background: rgba(255,255,255,.14); font-variant-numeric: tabular-nums; }
+    .rk.hi { background: #2fbf71; color: #fff; } .rk.lo { background: #e5484d; color: #fff; }
+    .mu { border-top: 1px solid var(--line); padding: 8px 0 4px; }
+    .mu .mh { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 13px; margin-bottom: 4px; }
+    .mu .mh img { width: 20px; height: 20px; } .mu .mh .vs { color: var(--muted); font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+    .mr { display: grid; grid-template-columns: 1fr 64px 1fr; align-items: center; gap: 6px; padding: 3px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .mr > span:first-child { display: flex; align-items: center; gap: 6px; } .mr > span:last-child { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+    .mr .k { text-align: center; color: var(--muted); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+    .mr small { color: var(--muted); }
+    .mr .edge { font-size: 10px; font-weight: 900; color: #2fbf71; }
+    .qs { grid-column: 1 / -1; font-size: 12px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .qs b { color: inherit; }
+    .qb.nq { grid-template-columns: 1fr; }
+    .eff { display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px 10px; font-variant-numeric: tabular-nums; align-items: center; }
+    .eff .v { font-weight: 800; display: flex; align-items: center; gap: 6px; } .eff .v.r { justify-content: flex-end; }
+    .eff .k { color: var(--muted); font-size: 12px; text-align: center; white-space: nowrap; }
+    .eff img { width: 22px; height: 22px; }
+    .eff .dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.25); flex: none; }
+    .eff .dot.hi { background: #2fbf71; } .eff .dot.lo { background: #e5484d; }
     .scp { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; padding: 5px 0; font-size: 13px; border-top: 1px solid var(--line); align-items: center; }
     .scp:first-of-type { border-top: 0; }
     .scp img { width: 20px; height: 20px; } .scp .sc2 { font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -1148,6 +1168,40 @@
     }
     const https = (u) => /^https:\/\//.test(u || '') ? u : '';
 
+    // Season-to-date offense/defense EPA ranks and QB efficiency from rbsdm.com, through the backend.
+    async function loadSeasonAdv() {
+      const d = state.data;
+      if (state.noAdv || !d || state.seasonAdv || state.seasonAdvLoading) return;
+      const key = 'pe:rbs:' + d.season;
+      try { const c = JSON.parse(localStorage.getItem(key) || 'null'); if (c && Date.now() - c.at < 6 * 3600000) { state.seasonAdv = c.data; return; } } catch (e) {}
+      state.seasonAdvLoading = true;
+      try {
+        const out = await api('season', { season: d.season });
+        if (out && out.teams) { state.seasonAdv = out; try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), data: out })); } catch (e) {} }
+      } catch (err) { if (/Unknown action/.test(err.message)) state.noAdv = true; }
+      state.seasonAdvLoading = false;
+      if (state.view === 'picks' && state.section === 'pickem' && state.seasonAdv) renderPicks();
+    }
+    const nflv = (ab) => NFLVERSE[ab] || ab;
+    // Rank pill: green in the top 10, red in the bottom 10.
+    const rkPill = (r, n) => r ? '<span class="rk' + (r <= 10 ? ' hi' : r > (n || 32) - 10 ? ' lo' : '') + '">#' + r + '</span>' : '';
+    const epaTxt = (v) => v == null ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2);
+    // A team's QBs this season (100+ plays), most plays first.
+    function seasonQbs(ab) {
+      const S = state.seasonAdv;
+      return S ? S.qbs.filter((q) => q.team === nflv(ab)).sort((a, b) => b.plays - a.plays) : [];
+    }
+    function seasonQbLine(q) {
+      if (!q) return '';
+      const n = (state.seasonAdv || {}).nQbs;
+      return '<div class="qs">Season: <b>' + epaTxt(q.epa) + '</b> EPA/play ' + rkPill(q.epaR, n) + ' · CPOE <b>' + (q.cpoe == null ? '–' : (q.cpoe > 0 ? '+' : q.cpoe < 0 ? '−' : '') + Math.abs(q.cpoe).toFixed(1)) + '</b> ' + rkPill(q.cpoeR, n) +
+        ' · ' + q.plays + ' plays' + (q.epaR ? '' : ' <small>(too few to rank)</small>') + '</div>';
+    }
+    function findSeasonQb(ab, fullName) {
+      const last = fullName.replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/i, '').split(' ').pop();
+      return seasonQbs(ab).find((q) => q.name.split('.').pop() === last) || null;
+    }
+
     async function loadStats(id, quiet, sumOnly) {
       const d = state.data;
       const g = d.games.find((x) => x.id === id);
@@ -1166,6 +1220,7 @@
         if (/Unknown action/.test(err.message)) state.noAdv = true;
         else if (!state.adv[id]) state.adv[id] = { missing: true };
       });
+      if (!sumOnly) loadSeasonAdv();
       await Promise.all([getSum, getAdv]);
       if (state.view === 'picks' && state.section === 'pickem') renderPicks();
     }
@@ -1224,7 +1279,7 @@
           if (a) hasAdv = true;
           if (!att) return;
           block += qbHtml(p.name, (st['C/ATT'] || '') + ' · ' + (st.YDS || 0) + ' yds · ' + (st.TD || 0) + ' TD · ' + (st.INT || 0) + ' INT' +
-            (st.QBR && st.QBR !== '--' ? ' · QBR ' + st.QBR : '') + (st.RTG ? ' · Rtg ' + st.RTG : ''), p.head, a);
+            (st.QBR && st.QBR !== '--' ? ' · QBR ' + st.QBR : '') + (st.RTG ? ' · Rtg ' + st.RTG : ''), p.head, a, findSeasonQb(t.ab, p.name));
         });
         const line = (p, kind) => '<div class="lead"><span>' + esc(p.name) + '</span><span>' + (kind === 'rush'
           ? esc(p.st.CAR) + ' car · ' + esc(p.st.YDS) + ' yds' : esc(p.st.REC) + ' rec · ' + esc(p.st.YDS) + ' yds') +
@@ -1234,7 +1289,7 @@
         if (rec.length) block += '<div class="kind">Receiving</div>' + rec.map((p) => line(p, 'rec')).join('');
         out += '<div class="tblock"><div class="thead2">' + logo(t) + esc(t.name) + '</div>' + (block || '<div class="fine">No stats yet.</div>') + '</div>';
       });
-      if (hasAdv) out += '<div class="fine">From rbsdm.com. EPA/play: points added per dropback vs. an average play. CPOE: completion % above expected. aDoT: average throw depth. Green = well above average, red = well below.</div>';
+      if (hasAdv || state.seasonAdv) out += '<div class="fine">From rbsdm.com. EPA/play: points added per dropback vs. an average play. CPOE: completion % above expected. aDoT: average throw depth. Green = well above average, red = well below. Season ranks are among QBs with 200+ plays.</div>';
 
       // 2. Scoring plays.
       if (s.scoring.length) {
@@ -1270,19 +1325,72 @@
           out += '<div class="v">' + esc(ta.m[k] || '–') + '</div><div class="k">' + label + '</div><div class="v r">' + esc(th.m[k] || '–') + '</div>';
         });
       out += '</div>';
+      out += effHtml(g, adv.team);
       out += '<div class="srcs"><a href="https://www.espn.com/nfl/game/_/gameId/' + encodeURIComponent(g.id) + '" target="_blank" rel="noopener">ESPN Gamecast ↗</a>' +
         '<a href="https://rbsdm.com/box_scores/#' + encodeURIComponent(rbsdmId(g)) + '/stats" target="_blank" rel="noopener">rbsdm advanced box score ↗</a></div>';
       return html + '<div class="stats">' + out + '</div>';
     }
 
-    function qbHtml(name, line, head, a) {
+    // This game's efficiency from rbsdm (dots: green = top 30% of games, red = bottom 30%), plus season ranks.
+    function effHtml(g, team) {
+      const S = state.seasonAdv, ta = (S && S.teams[nflv(g.a.ab)]) || null, th = (S && S.teams[nflv(g.h.ab)]) || null;
+      const A = (team && team.away) || {}, H = (team && team.home) || {};
+      const hasGame = A.epa != null || H.epa != null;
+      if (!hasGame && !ta && !th) return '';
+      const logo = (t) => https(t.logo) ? '<img src="' + esc(t.logo) + '" alt="">' : '';
+      const dot = (p) => '<i class="dot' + (p == null ? '' : p >= 70 ? ' hi' : p <= 30 ? ' lo' : '') + '"></i>';
+      const pct = (v) => v == null ? '–' : Math.round(v * 100) + '%';
+      let out = '<h4>Efficiency (rbsdm)</h4><div class="eff"><div class="v">' + logo(g.a) + esc(g.a.ab) + '</div><div></div><div class="v r">' + esc(g.h.ab) + logo(g.h) + '</div>';
+      if (hasGame) {
+        [['epa', 'EPA per play', epaTxt], ['sr', 'Success rate', pct], ['epaDb', 'EPA per dropback', epaTxt], ['epaRush', 'EPA per rush', epaTxt], ['expl', 'Explosive plays', pct]].forEach(([k, label, f]) => {
+          out += '<div class="v">' + dot(A[k + 'P']) + f(A[k]) + '</div><div class="k">' + label + '</div><div class="v r">' + f(H[k]) + dot(H[k + 'P']) + '</div>';
+        });
+      }
+      if (ta || th) {
+        const n = S.nTeams;
+        out += '<div class="v">' + rkPill((ta || {}).offR, n) + '</div><div class="k">Season offense</div><div class="v r">' + rkPill((th || {}).offR, n) + '</div>' +
+          '<div class="v">' + rkPill((ta || {}).defR, n) + '</div><div class="k">Season defense</div><div class="v r">' + rkPill((th || {}).defR, n) + '</div>';
+      }
+      return out + '</div>' + (hasGame ? '<div class="fine">This game, by rbsdm.com. Dots compare with all games this season. Season ranks are by EPA per play (#1 = best).</div>' : '');
+    }
+
+    // Preview: each offense against the other defense, by season EPA per play.
+    function matchupHtml(g) {
+      const S = state.seasonAdv;
+      if (!S) return '';
+      const ta = S.teams[nflv(g.a.ab)], th = S.teams[nflv(g.h.ab)];
+      if (!ta || !th) return '';
+      const n = S.nTeams;
+      const logo = (t) => https(t.logo) ? '<img src="' + esc(t.logo) + '" alt="">' : '';
+      const side = (o, d, ot, dt) => {
+        let h = '<div class="mu"><div class="mh">' + logo(ot) + esc(ot.ab) + ' offense <span class="vs">vs</span> ' + logo(dt) + esc(dt.ab) + ' defense</div>';
+        [['', 'Overall'], ['Pass', 'Passing'], ['Rush', 'Rushing']].forEach(([k, label]) => {
+          const orr = o['off' + k + 'R'], drr = d['def' + k + 'R'];
+          const edge = orr && drr ? (orr < drr ? 'o' : drr < orr ? 'd' : '') : '';
+          h += '<div class="mr"><span>' + rkPill(orr, n) + '<small>' + epaTxt(o['off' + k]) + '</small>' + (edge === 'o' ? '<span class="edge">EDGE</span>' : '') + '</span>' +
+            '<span class="k">' + label + '</span>' +
+            '<span>' + (edge === 'd' ? '<span class="edge">EDGE</span>' : '') + '<small>' + epaTxt(d['def' + k]) + '</small>' + rkPill(drr, n) + '</span></div>';
+        });
+        return h + '</div>';
+      };
+      let out = '<h4>Matchup by EPA per play</h4>' + side(ta, th, g.a, g.h) + side(th, ta, g.h, g.a);
+      // Quarterbacks: anyone with 100+ plays this season, most plays first.
+      let qbs = '';
+      [g.a, g.h].forEach((t) => seasonQbs(t.ab).slice(0, 2).forEach((q) => {
+        qbs += '<div class="qb nq"><div class="qn">' + esc(q.name) + ' <small>' + esc(t.ab) + '</small></div>' + seasonQbLine(q).replace('Season: ', '') + '</div>';
+      }));
+      if (qbs) out += '<h4>Quarterbacks this season</h4>' + qbs;
+      return out + '<div class="fine">From rbsdm.com, regular season. Ranks out of ' + n + ' teams, #1 = best (most EPA gained on offense, least allowed on defense). EDGE = the better-ranked side.</div>';
+    }
+
+    function qbHtml(name, line, head, a, season) {
       const sign = (n, dp) => n == null ? '–' : (n > 0 ? '+' : '') + Number(n).toFixed(dp);
       const chip = (v, label, p) => '<div class="chip' + (p == null ? '' : p >= 60 ? ' hi' : p <= 40 ? ' lo' : '') + '"><b>' + v + '</b><small>' + label + '</small></div>';
       return '<div class="qb">' + (https(head) ? '<img src="' + esc(head) + '" alt="" loading="lazy">' : '<img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">') +
         '<div class="qn">' + esc(name) + '</div>' +
         '<div class="ql">' + esc(line || (a ? a.plays + ' plays' : '')) + '</div>' +
         (a ? '<div class="chips">' + chip(sign(a.epa, 2), 'EPA/play', a.epaP) + chip(sign(a.cpoe, 1), 'CPOE', a.cpoeP) + chip(a.adot == null ? '–' : Number(a.adot).toFixed(1), 'aDoT', a.adotP) +
-          chip(a.xqbr == null ? '–' : Math.round(a.xqbr), 'xQBR', a.xqbrP) + '</div>' : '') + '</div>';
+          chip(a.xqbr == null ? '–' : Math.round(a.xqbr), 'xQBR', a.xqbrP) + '</div>' : '') + seasonQbLine(season) + '</div>';
     }
 
     // ---------------- Upcoming games: ESPN line, pregame win probability, and a Preview panel ----------------
@@ -1325,6 +1433,7 @@
 
     // Trimmed previews are kept on the phone for 30 minutes so flipping weeks stays quick.
     async function loadPreview(id, rerender) {
+      if (rerender) loadSeasonAdv();
       const fresh = (x) => x && x.data && Date.now() - x.at < 30 * 60000;
       if (fresh(state.pre[id])) return;
       try { const c = JSON.parse(localStorage.getItem('pe:pre:' + id) || 'null'); if (fresh(c)) { state.pre[id] = c; if (rerender) renderPicks(); return; } } catch (e) {}
@@ -1413,6 +1522,8 @@
           (ir ? '<div class="fine">+ ' + ir + ' on injured reserve</div>' : '') + '</div>';
       });
 
+      out += matchupHtml(g);
+
       // Recent form
       // Oldest on the left, most recent on the right (and highlighted), with the opponent under each.
       out += '<h4 class="l5h">Last 5 games<span>Oldest <b>→</b> Latest</span></h4>';
@@ -1440,7 +1551,8 @@
         out += '<h4>Season averages</h4><div class="tstat"><div class="hd">' + logo(g.a) + esc(g.a.ab) + '</div><div></div><div class="hd r">' + esc(g.h.ab) + logo(g.h) + '</div>' +
           rows.map(([k, label]) => '<div class="v">' + esc(sa[k] || '–') + '</div><div class="k">' + label + '</div><div class="v r">' + esc(sh[k] || '–') + '</div>').join('') + '</div>';
       }
-      out += '<div class="srcs"><a href="https://www.espn.com/nfl/game/_/gameId/' + encodeURIComponent(g.id) + '" target="_blank" rel="noopener">ESPN preview ↗</a></div>';
+      out += '<div class="srcs"><a href="https://www.espn.com/nfl/game/_/gameId/' + encodeURIComponent(g.id) + '" target="_blank" rel="noopener">ESPN preview ↗</a>' +
+        (state.seasonAdv ? '<a href="https://rbsdm.com/stats/" target="_blank" rel="noopener">rbsdm team stats ↗</a>' : '') + '</div>';
       return html + '<div class="stats">' + out + '</div>';
     }
 
@@ -1670,6 +1782,7 @@
     // Add new entries at the top with the next id. Each phone remembers the newest id it has seen
     // and shows anything newer once, after sign-in. Everything is also in the menu under "What's new".
     const WHATS_NEW = [
+      { id: 10, ic: 'chart', title: 'Advanced stats', text: 'Previews show each offense vs. the other defense ranked by EPA per play, plus QB season ranks. Live and final games add rbsdm efficiency and QB numbers.' },
       { id: 9, ic: 'live', title: 'Live games up top', text: 'Games in progress jump to a Live now section at the top of the week, then drop back into place when they end.' },
       { id: 8, ic: 'jersey', title: 'Team Themes', text: 'Dress the app in your team’s real uniform: Home, Away, Alternate or Throwback. Eagles, Falcons, Bengals and Giants to start. Find it in the menu.' },
       { id: 7, ic: 'share', title: 'Share the app', text: 'Share or Download App in the menu: send friends a link or QR code, or put Pick ’Em on your own Home Screen.' },

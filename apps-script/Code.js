@@ -62,7 +62,7 @@ function doGet() {
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    const handlers = { signin: signIn_, emailcode: emailCode_, emailverify: emailVerify_, week: getWeek_, pick: savePick_, signout: signOut_, ou: getOU_, history: getHistory_, adv: getAdvanced_ };
+    const handlers = { signin: signIn_, emailcode: emailCode_, emailverify: emailVerify_, week: getWeek_, pick: savePick_, signout: signOut_, ou: getOU_, history: getHistory_, adv: getAdvanced_, season: getSeasonAdv_ };
     const fn = handlers[body.action];
     if (!fn) throw new Error('Unknown action.');
     return json_(Object.assign({ ok: true }, fn(body)));
@@ -348,9 +348,66 @@ function getAdvanced_(body) {
       epa: num(r[3]), epaP: num(r[4]), tot: num(r[6]), adot: num(r[9]), adotP: num(r[10]),
       cmp: num(r[12]), xcmp: num(r[13]), cpoe: num(r[14]), cpoeP: num(r[15]), xqbr: num(r[17]), xqbrP: num(r[18]),
     }));
-    out = { qbs, final: g.final === true, status: String(g.status || '') };
+    // Team efficiency in this game: [label, format, away value, away pct, color, home value, home pct, color]
+    const want = { 'EPA/Play': 'epa', 'Success Rate': 'sr', 'EPA/Dropback': 'epaDb', 'EPA/Rush': 'epaRush', 'Explosive Play Rate': 'expl' };
+    const team = { away: {}, home: {} };
+    (g.teamstats || []).forEach((r) => {
+      const k = want[r[0]];
+      if (!k) return;
+      team.away[k] = num(r[2]); team.away[k + 'P'] = num(r[3]);
+      team.home[k] = num(r[5]); team.home[k + 'P'] = num(r[6]);
+    });
+    out = { qbs, team, final: g.final === true, status: String(g.status || '') };
   }
   cache.put('adv_' + id, JSON.stringify(out), out.final ? 21600 : 60);
+  return out;
+}
+
+/**
+ * Season-to-date team offense/defense EPA per play (with league ranks) and QB efficiency, from rbsdm.com.
+ * Regular season only. Cached 6 hours; rbsdm updates after games finish.
+ */
+function getSeasonAdv_(body) {
+  player_(body.token);
+  const season = +body.season;
+  if (!(season >= 2002 && season <= 2100)) throw new Error('Unknown season.');
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('seasonAdv_' + season);
+  if (hit) return JSON.parse(hit);
+  const filters = { season_min: season, season_max: season, week_min: 1, week_max: 18, weeks_post_start: 'None', weeks_post_end: 'None',
+    downs: [1, 2, 3, 4], quarters: [1, 2, 3, 4, 5], wp_filter: 0, exclude_turnovers: false, team_abbr: '', qb_min_plays: 100, qb_active_only: false };
+  const reqs = ['offense', 'defense', 'quarterbacks'].map((e) => ({ url: 'https://rbsdm.com/api/' + e, method: 'post', contentType: 'application/json',
+    payload: JSON.stringify(filters), muteHttpExceptions: true }));
+  const res = UrlFetchApp.fetchAll(reqs);
+  if (res.some((r) => r.getResponseCode() !== 200)) return { missing: true };
+  const [off, def, qbs] = res.map((r) => JSON.parse(r.getContentText()).rows || []);
+  const r3 = (v) => (v == null || isNaN(+v) ? null : Math.round(+v * 1000) / 1000);
+  // Rank 1 = best: highest offense EPA, lowest EPA allowed on defense.
+  const rank = (rows, key, desc, id) => {
+    const sorted = rows.filter((r) => r[key] != null).slice().sort((a, b) => (desc ? b[key] - a[key] : a[key] - b[key]));
+    const m = {}; sorted.forEach((r, i) => (m[id ? id(r) : r.team_abbr] = i + 1));
+    return m;
+  };
+  const teams = {};
+  const put = (rows, keys, desc) => keys.forEach(([src, dst]) => {
+    const rk = rank(rows, src, desc);
+    rows.forEach((r) => {
+      const t = teams[r.team_abbr] = teams[r.team_abbr] || {};
+      t[dst] = r3(r[src]); t[dst + 'R'] = rk[r.team_abbr] || null;
+    });
+  });
+  put(off, [['off_epa', 'off'], ['off_pass_epa', 'offPass'], ['off_rush_epa', 'offRush'], ['off_suc', 'offSr']], true);
+  put(def, [['def_epa', 'def'], ['def_pass_epa', 'defPass'], ['def_rush_epa', 'defRush'], ['def_suc', 'defSr']], false);
+  // QB ranks only among regulars (200+ plays); part-timers still get their numbers.
+  const regulars = qbs.filter((q) => +q.n_plays >= 200), pid = (q) => q.player_id;
+  const epaR = rank(regulars, 'epa_per_play', true, pid), cpoeR = rank(regulars, 'cpoe', true, pid);
+  const out = {
+    season, nTeams: Object.keys(teams).length, nQbs: regulars.length, teams,
+    qbs: qbs.map((q) => ({ name: String(q.name || ''), team: String(q.team_abbr || ''), plays: +q.n_plays || 0,
+      epa: r3(q.epa_per_play), epaR: epaR[q.player_id] || null, cpoe: q.cpoe == null ? null : Math.round(q.cpoe * 10) / 10,
+      cpoeR: cpoeR[q.player_id] || null, sr: r3(q.success_per_play) })),
+  };
+  cache.put('seasonAdv_' + season, JSON.stringify(out), 21600);
   return out;
 }
 
