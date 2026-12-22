@@ -214,7 +214,7 @@ function getWeek_(body) {
   }));
   const stats = {}, mine = {};
   players.forEach((n) => {
-    stats[n] = { name: n, w: 0, l: 0, t: 0, sk: 0, ww: 0, wl: 0, wsk: 0, made: 0, streak: 0, pp: 0, pw: 0, pl: 0 };
+    stats[n] = { name: n, w: 0, l: 0, sk: 0, ww: 0, wl: 0, wsk: 0, made: 0, streak: 0, pp: 0, pw: 0, pl: 0 };
     mine[n] = {};
   });
   picks.forEach((p) => {
@@ -224,8 +224,8 @@ function getWeek_(body) {
     const inView = p.type + '-' + p.week === viewKey;
     if (inView) s.made++;
     const w = winner[p.gameId];
-    if (!w || w === 'TIE') { if (w && p.type === 2) s.t++; return; }
-    const ok = w === p.team;
+    if (!w) return;
+    const ok = w === p.team; // a tie ('TIE') is a loss for both sides
     if (inView) s[ok ? 'ww' : 'wl']++;
     if (p.type === 2) s[ok ? 'w' : 'l']++;
     else { s[ok ? 'pw' : 'pl']++; if (ok) s.pp += PLAYOFF_POINTS[p.week] || 1; }
@@ -249,7 +249,7 @@ function getWeek_(body) {
     });
     for (let i = finished.length - 1; i >= 0; i--) {
       const pick = mine[n][finished[i].id], w = winner[finished[i].id];
-      if (!pick || w === 'TIE') continue;
+      if (!pick) continue;
       const d = pick === w ? 1 : -1;
       if (s.streak && Math.sign(s.streak) !== d) break;
       s.streak += d;
@@ -270,7 +270,7 @@ function getWeek_(body) {
   return {
     me: me.name, players, season, type, week, now: Date.now(),
     current: { type: cur.type, week: cur.week },
-    weeks: WEEKS, games: weekGames, picks: weekPicks, standings, playoffs, playoffPoints: PLAYOFF_POINTS,
+    weeks: WEEKS, games: weekGames, picks: weekPicks, standings, playoffs, playoffPoints: PLAYOFF_POINTS, tiesLose: true,
   };
 }
 
